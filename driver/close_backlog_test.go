@@ -4,31 +4,13 @@ package driver
 
 import (
 	"context"
-	"fmt"
-	"os"
 	"sync"
 	"testing"
 	"time"
 )
 
-func closeBacklogTestAddr() string {
-	if addr := os.Getenv("TEST_DB_ADDRESS"); addr != "" {
-		return addr
-	}
-	return "localhost:1730"
-}
-
 func TestConcurrentReadCleanupAdmissionBound(t *testing.T) {
-	conn, err := OpenWithTLS(closeBacklogTestAddr(), "admin", "password", false, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	name := fmt.Sprintf("concurrent_cleanup_%d", time.Now().UnixNano())
-	if err := conn.Databases().Create(name); err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Databases().Delete(name)
+	conn, name := setupLifecycleDB(t, "")
 	const callers, iterations = 10, 25
 	var wg sync.WaitGroup
 	errors := make(chan error, callers)
@@ -78,31 +60,7 @@ func pendingCloseCount() int {
 }
 
 func TestTransactionCloseBacklogUnderReadLoad(t *testing.T) {
-	conn, err := OpenWithTLS(closeBacklogTestAddr(), "admin", "password", false, "")
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	defer conn.Close()
-
-	dbName := fmt.Sprintf("close_backlog_%d", time.Now().UnixNano())
-	dm := conn.Databases()
-	_ = dm.Delete(dbName)
-	if err := dm.Create(dbName); err != nil {
-		t.Fatalf("create db: %v", err)
-	}
-	defer dm.Delete(dbName)
-
-	tx, err := conn.Transaction(dbName, Schema)
-	if err != nil {
-		t.Fatalf("open schema tx: %v", err)
-	}
-	if _, err := tx.Query("define attribute name, value string;"); err != nil {
-		tx.Close()
-		t.Fatalf("define schema: %v", err)
-	}
-	if err := tx.Commit(); err != nil {
-		t.Fatalf("commit schema: %v", err)
-	}
+	conn, dbName := setupLifecycleDB(t, "define attribute name, value string;")
 
 	query := `match attribute $a; fetch { "label": label($a) };`
 	const iterations = 200

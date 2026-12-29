@@ -11,19 +11,7 @@ import (
 )
 
 func TestQueryWithRows_InsertAndReadScalars(t *testing.T) {
-	conn, err := OpenWithTLS(testAddr(), "admin", "password", false, "")
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	defer conn.Close()
-
-	dbName := "test_given_rows_scalars"
-	dm := conn.Databases()
-	_ = dm.Delete(dbName)
-	if err := dm.Create(dbName); err != nil {
-		t.Fatalf("create db: %v", err)
-	}
-	defer dm.Delete(dbName)
+	conn, dbName := setupLifecycleDB(t, "")
 
 	schemaTx, err := conn.Transaction(dbName, Schema)
 	if err != nil {
@@ -102,19 +90,7 @@ fetch {
 }
 
 func TestQueryWithRows_UsesOpaqueConceptsFromQueryResults(t *testing.T) {
-	conn, err := OpenWithTLS(testAddr(), "admin", "password", false, "")
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	defer conn.Close()
-
-	dbName := "test_given_rows_concepts"
-	dm := conn.Databases()
-	_ = dm.Delete(dbName)
-	if err := dm.Create(dbName); err != nil {
-		t.Fatalf("create db: %v", err)
-	}
-	defer dm.Delete(dbName)
+	conn, dbName := setupLifecycleDB(t, "")
 
 	schemaTx, err := conn.Transaction(dbName, Schema)
 	if err != nil {
@@ -236,19 +212,7 @@ fetch {
 }
 
 func TestQueryWithRows_UnknownConceptHandleReturnsError(t *testing.T) {
-	conn, err := OpenWithTLS(testAddr(), "admin", "password", false, "")
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	defer conn.Close()
-
-	dbName := "test_given_rows_unknown_handle"
-	dm := conn.Databases()
-	_ = dm.Delete(dbName)
-	if err := dm.Create(dbName); err != nil {
-		t.Fatalf("create db: %v", err)
-	}
-	defer dm.Delete(dbName)
+	conn, dbName := setupLifecycleDB(t, "")
 
 	tx, err := conn.Transaction(dbName, Write)
 	if err != nil {
@@ -270,19 +234,7 @@ match $p isa person;
 }
 
 func TestQueryWithOptionsAndRows_UsesRowsAndOptions(t *testing.T) {
-	conn, err := OpenWithTLS(testAddr(), "admin", "password", false, "")
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	defer conn.Close()
-
-	dbName := "test_given_rows_options"
-	dm := conn.Databases()
-	_ = dm.Delete(dbName)
-	if err := dm.Create(dbName); err != nil {
-		t.Fatalf("create db: %v", err)
-	}
-	defer dm.Delete(dbName)
+	conn, dbName := setupLifecycleDB(t, "")
 
 	schemaTx, err := conn.Transaction(dbName, Schema)
 	if err != nil {
@@ -338,19 +290,7 @@ fetch { "name": $n };
 }
 
 func TestQueryFetchResultsDoNotExposeOpaqueConcepts(t *testing.T) {
-	conn, err := OpenWithTLS(testAddr(), "admin", "password", false, "")
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	defer conn.Close()
-
-	dbName := "test_given_fetch_no_concepts"
-	dm := conn.Databases()
-	_ = dm.Delete(dbName)
-	if err := dm.Create(dbName); err != nil {
-		t.Fatalf("create db: %v", err)
-	}
-	defer dm.Delete(dbName)
+	conn, dbName := setupLifecycleDB(t, "")
 
 	schemaTx, err := conn.Transaction(dbName, Schema)
 	if err != nil {
@@ -400,19 +340,7 @@ fetch { "person": { $p.* } };
 }
 
 func TestQueryWithRows_UsesOpaqueRelationConcepts(t *testing.T) {
-	conn, err := OpenWithTLS(testAddr(), "admin", "password", false, "")
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	defer conn.Close()
-
-	dbName := "test_given_rows_relation_concepts"
-	dm := conn.Databases()
-	_ = dm.Delete(dbName)
-	if err := dm.Create(dbName); err != nil {
-		t.Fatalf("create db: %v", err)
-	}
-	defer dm.Delete(dbName)
+	conn, dbName := setupLifecycleDB(t, "")
 
 	schemaTx, err := conn.Transaction(dbName, Schema)
 	if err != nil {
@@ -513,19 +441,7 @@ fetch { "since": $s };
 }
 
 func TestQueryResultsOmitConceptHandlesByDefault(t *testing.T) {
-	conn, err := OpenWithTLS(testAddr(), "admin", "password", false, "")
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	defer conn.Close()
-
-	dbName := "test_no_handles_by_default"
-	dm := conn.Databases()
-	_ = dm.Delete(dbName)
-	if err := dm.Create(dbName); err != nil {
-		t.Fatalf("create db: %v", err)
-	}
-	defer dm.Delete(dbName)
+	conn, dbName := setupLifecycleDB(t, "")
 
 	schemaTx, err := conn.Transaction(dbName, Schema)
 	if err != nil {
@@ -582,19 +498,7 @@ define
 }
 
 func TestConceptReleaseInvalidatesHandle(t *testing.T) {
-	conn, err := OpenWithTLS(testAddr(), "admin", "password", false, "")
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	defer conn.Close()
-
-	dbName := "test_concept_release"
-	dm := conn.Databases()
-	_ = dm.Delete(dbName)
-	if err := dm.Create(dbName); err != nil {
-		t.Fatalf("create db: %v", err)
-	}
-	defer dm.Delete(dbName)
+	conn, dbName := setupLifecycleDB(t, "")
 
 	schemaTx, err := conn.Transaction(dbName, Schema)
 	if err != nil {

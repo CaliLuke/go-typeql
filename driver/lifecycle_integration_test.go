@@ -4,8 +4,10 @@ package driver
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
+	"os"
 	"runtime"
 	"strings"
 	"sync"
@@ -15,25 +17,45 @@ import (
 	"github.com/CaliLuke/go-typeql/v3/internal/perftrace/otelperf"
 )
 
+func testAddr() string {
+	if addr := os.Getenv("TEST_DB_ADDRESS"); addr != "" {
+		return addr
+	}
+	return "localhost:1729"
+}
+
+// newTestDatabase keeps a separate admin connection because some tests close
+// the driver under test. Register the driver's cleanup after this call so it
+// drains asynchronous transactions before the admin deletes the database.
+func newTestDatabase(t testing.TB) string {
+	t.Helper()
+	admin, err := Open(testAddr(), "admin", "password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(admin.Close)
+	name := "driver_" + strings.ToLower(rand.Text())
+	if err := admin.Databases().Create(name); err != nil {
+		t.Fatalf("create %s: %v", name, err)
+	}
+	t.Cleanup(func() {
+		if err := admin.Databases().Delete(name); err != nil {
+			t.Errorf("delete %s: %v", name, err)
+		}
+	})
+	return name
+}
+
 func setupLifecycleDB(t *testing.T, schema string) (*Driver, string) {
 	t.Helper()
 	endTrace := otelperf.StartTest(t.Name())
 	t.Cleanup(func() { endTrace(t.Failed()) })
-	conn, err := OpenWithTLS(testAddr(), "admin", "password", false, "")
+	dbName := newTestDatabase(t)
+	conn, err := Open(testAddr(), "admin", "password")
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
 	t.Cleanup(conn.Close)
-
-	dbName := fmt.Sprintf("lifecycle_%s_%d", strings.ToLower(strings.ReplaceAll(t.Name(), "/", "_")), time.Now().UnixNano())
-	if len(dbName) > 60 {
-		dbName = dbName[:60]
-	}
-	dm := conn.Databases()
-	if err := dm.Create(dbName); err != nil {
-		t.Fatalf("create db: %v", err)
-	}
-	t.Cleanup(func() { _ = dm.Delete(dbName) })
 
 	if schema != "" {
 		tx, err := conn.Transaction(dbName, Schema)
@@ -191,23 +213,7 @@ reduce $count = count;
 // TestDriverCloseClosesOpenTransactions covers issue #67: Driver.Close must
 // free transactions the caller forgot to close.
 func TestDriverCloseClosesOpenTransactions(t *testing.T) {
-	conn, err := OpenWithTLS(testAddr(), "admin", "password", false, "")
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	dbName := fmt.Sprintf("lifecycle_driver_close_%d", time.Now().UnixNano())
-	dm := conn.Databases()
-	if err := dm.Create(dbName); err != nil {
-		conn.Close()
-		t.Fatalf("create db: %v", err)
-	}
-	defer func() {
-		cleanup, err := OpenWithTLS(testAddr(), "admin", "password", false, "")
-		if err == nil {
-			_ = cleanup.Databases().Delete(dbName)
-			cleanup.Close()
-		}
-	}()
+	conn, dbName := setupLifecycleDB(t, "")
 
 	tx1, err := conn.Transaction(dbName, Read)
 	if err != nil {

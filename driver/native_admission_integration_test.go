@@ -5,23 +5,18 @@ package driver
 import (
 	"context"
 	"errors"
-	"fmt"
 	"sync"
 	"testing"
 	"time"
 )
 
 func TestNativeAdmissionHeldThroughAsyncCleanup(t *testing.T) {
-	conn, err := OpenWithOptions(closeBacklogTestAddr(), "admin", "password", DriverOptions{MaxNativeTransactions: 1})
+	conn, err := OpenWithOptions(testAddr(), "admin", "password", DriverOptions{MaxNativeTransactions: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	name := fmt.Sprintf("native_admission_%d", time.Now().UnixNano())
-	if err := conn.Databases().Create(name); err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Databases().Delete(name)
+	name := newTestDatabase(t)
 
 	tx, err := conn.Transaction(name, Read)
 	if err != nil {
@@ -72,17 +67,8 @@ func TestNativeAdmissionHeldThroughAsyncCleanup(t *testing.T) {
 }
 
 func TestNativeAdmissionWaiterWakesOnDriverClose(t *testing.T) {
-	admin, err := OpenWithTLS(closeBacklogTestAddr(), "admin", "password", false, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer admin.Close()
-	name := fmt.Sprintf("native_close_waiter_%d", time.Now().UnixNano())
-	if err := admin.Databases().Create(name); err != nil {
-		t.Fatal(err)
-	}
-	defer admin.Databases().Delete(name)
-	conn, err := OpenWithOptions(closeBacklogTestAddr(), "admin", "password", DriverOptions{MaxNativeTransactions: 1})
+	name := newTestDatabase(t)
+	conn, err := OpenWithOptions(testAddr(), "admin", "password", DriverOptions{MaxNativeTransactions: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +95,7 @@ func TestNativeAdmissionWaiterWakesOnDriverClose(t *testing.T) {
 }
 
 func TestDriverCloseWaitsForDetachedNativeOwner(t *testing.T) {
-	conn, err := OpenWithTLS(closeBacklogTestAddr(), "admin", "password", false, "")
+	conn, err := OpenWithTLS(testAddr(), "admin", "password", false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,26 +118,11 @@ func TestDriverCloseWaitsForDetachedNativeOwner(t *testing.T) {
 }
 
 func TestDriverCloseClaimsOrphanedNativeHandle(t *testing.T) {
-	conn, err := OpenWithOptions(closeBacklogTestAddr(), "admin", "password", DriverOptions{MaxNativeTransactions: 1})
+	name := newTestDatabase(t)
+	conn, err := OpenWithOptions(testAddr(), "admin", "password", DriverOptions{MaxNativeTransactions: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := fmt.Sprintf("orphaned_close_%d", time.Now().UnixNano())
-	if err := conn.Databases().Create(name); err != nil {
-		conn.Close()
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		cleanup, err := OpenWithTLS(closeBacklogTestAddr(), "admin", "password", false, "")
-		if err != nil {
-			t.Errorf("open cleanup connection: %v", err)
-			return
-		}
-		defer cleanup.Close()
-		if err := cleanup.Databases().Delete(name); err != nil {
-			t.Errorf("delete cleanup database: %v", err)
-		}
-	})
 	tx, err := conn.Transaction(name, Read)
 	if err != nil {
 		conn.Close()
@@ -176,7 +147,7 @@ func TestDriverCloseClaimsOrphanedNativeHandle(t *testing.T) {
 }
 
 func TestNativeAdmissionFailedOpensDrainOnShutdown(t *testing.T) {
-	conn, err := OpenWithOptions(closeBacklogTestAddr(), "admin", "password", DriverOptions{MaxNativeTransactions: 2})
+	conn, err := OpenWithOptions(testAddr(), "admin", "password", DriverOptions{MaxNativeTransactions: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,16 +173,12 @@ func TestNativeAdmissionFailedOpensDrainOnShutdown(t *testing.T) {
 // read transaction and returns its slot before Close returns, so the next open
 // does not wait. A write transaction still uses the checked close.
 func TestReadCloseDropsAndReleasesAdmission(t *testing.T) {
-	conn, err := OpenWithOptions(closeBacklogTestAddr(), "admin", "password", DriverOptions{MaxNativeTransactions: 1, DropReadClose: true})
+	conn, err := OpenWithOptions(testAddr(), "admin", "password", DriverOptions{MaxNativeTransactions: 1, DropReadClose: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	name := fmt.Sprintf("read_drop_%d", time.Now().UnixNano())
-	if err := conn.Databases().Create(name); err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Databases().Delete(name)
+	name := newTestDatabase(t)
 
 	for i := range 3 {
 		tx, err := conn.Transaction(name, Read)

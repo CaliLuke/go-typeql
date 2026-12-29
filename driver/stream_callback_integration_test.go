@@ -209,9 +209,6 @@ func testCallbackCancellation(t *testing.T) {
 	if err := <-finished; !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled stream: %v", err)
 	}
-	if err := conn.Databases().Delete(name); err != nil {
-		t.Fatal(err)
-	}
 	// Driver.Close drains both abandoned calls and detached close jobs.
 	conn.Close()
 	if seen.Load() != 1 || conn.CleanupStats().NativeInUse != 0 {

@@ -4,25 +4,11 @@ package driver
 
 import (
 	"context"
-	"fmt"
 	"testing"
-	"time"
 )
 
 func TestDriverHasOpenTransactionsTracksLifecycle(t *testing.T) {
-	conn, err := OpenWithTLS(testAddr(), "admin", "password", false, "")
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	defer conn.Close()
-
-	dbName := fmt.Sprintf("test_tx_operator_lifecycle_%d", time.Now().UnixNano())
-	dm := conn.Databases()
-	_ = dm.Delete(dbName)
-	if err := dm.Create(dbName); err != nil {
-		t.Fatalf("create db: %v", err)
-	}
-	defer dm.Delete(dbName)
+	conn, dbName := setupLifecycleDB(t, "")
 
 	open, err := conn.HasOpenTransactions(dbName)
 	if err != nil {
@@ -89,22 +75,8 @@ func TestDriverHasOpenTransactionsTracksLifecycle(t *testing.T) {
 }
 
 func TestDriverCloseDatabaseTransactionsClosesOnlyMatchingDatabase(t *testing.T) {
-	conn, err := OpenWithTLS(testAddr(), "admin", "password", false, "")
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	defer conn.Close()
-
-	dbOne := fmt.Sprintf("test_tx_operator_close_one_%d", time.Now().UnixNano())
-	dbTwo := fmt.Sprintf("test_tx_operator_close_two_%d", time.Now().UnixNano())
-	dm := conn.Databases()
-	for _, dbName := range []string{dbOne, dbTwo} {
-		_ = dm.Delete(dbName)
-		if err := dm.Create(dbName); err != nil {
-			t.Fatalf("create db %s: %v", dbName, err)
-		}
-		defer dm.Delete(dbName)
-	}
+	dbTwo := newTestDatabase(t)
+	conn, dbOne := setupLifecycleDB(t, "")
 
 	txOne, err := conn.Transaction(dbOne, Read)
 	if err != nil {

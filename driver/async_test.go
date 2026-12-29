@@ -4,32 +4,12 @@ package driver
 
 import (
 	"context"
-	"os"
 	"testing"
 	"time"
 )
 
-func testAddr() string {
-	if addr := os.Getenv("TEST_DB_ADDRESS"); addr != "" {
-		return addr
-	}
-	return "localhost:1729"
-}
-
 func TestQueryWithContext_BasicQuery(t *testing.T) {
-	conn, err := OpenWithTLS(testAddr(), "admin", "password", false, "")
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	defer conn.Close()
-
-	dbName := "test_ctx_basic"
-	dm := conn.Databases()
-	_ = dm.Delete(dbName)
-	if err := dm.Create(dbName); err != nil {
-		t.Fatalf("create db: %v", err)
-	}
-	defer dm.Delete(dbName)
+	conn, dbName := setupLifecycleDB(t, "")
 
 	// Define a simple schema
 	tx, err := conn.Transaction(dbName, 2) // schema
@@ -63,19 +43,7 @@ func TestQueryWithContext_AlreadyCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	conn, err := OpenWithTLS(testAddr(), "admin", "password", false, "")
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	defer conn.Close()
-
-	dbName := "test_ctx_cancelled"
-	dm := conn.Databases()
-	_ = dm.Delete(dbName)
-	if err := dm.Create(dbName); err != nil {
-		t.Fatalf("create db: %v", err)
-	}
-	defer dm.Delete(dbName)
+	conn, dbName := setupLifecycleDB(t, "")
 
 	tx, err := conn.Transaction(dbName, 0)
 	if err != nil {
@@ -93,19 +61,7 @@ func TestQueryWithContext_AlreadyCancelled(t *testing.T) {
 }
 
 func TestQueryWithContext_TimeoutCancellation(t *testing.T) {
-	conn, err := OpenWithTLS(testAddr(), "admin", "password", false, "")
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	defer conn.Close()
-
-	dbName := "test_ctx_timeout"
-	dm := conn.Databases()
-	_ = dm.Delete(dbName)
-	if err := dm.Create(dbName); err != nil {
-		t.Fatalf("create db: %v", err)
-	}
-	defer dm.Delete(dbName)
+	conn, dbName := setupLifecycleDB(t, "")
 
 	tx, err := conn.Transaction(dbName, 0)
 	if err != nil {

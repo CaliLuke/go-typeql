@@ -27,7 +27,7 @@ func BenchmarkNativeClosePolicies(b *testing.B) {
 		{"checked", -1, true},
 	} {
 		b.Run(policy.name, func(b *testing.B) {
-			conn, err := OpenWithOptions(closeBacklogTestAddr(), "admin", "password", DriverOptions{MaxNativeTransactions: policy.limit})
+			conn, err := OpenWithOptions(testAddr(), "admin", "password", DriverOptions{MaxNativeTransactions: policy.limit})
 			if err != nil {
 				b.Fatal(err)
 			}

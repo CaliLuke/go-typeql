@@ -4,22 +4,12 @@ package driver
 
 import (
 	"context"
-	"fmt"
 	"testing"
 	"time"
 )
 
 func TestCleanupStatsNativeLifecycle(t *testing.T) {
-	conn, err := OpenWithTLS(closeBacklogTestAddr(), "admin", "password", false, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	name := fmt.Sprintf("cleanup_stats_%d", time.Now().UnixNano())
-	if err := conn.Databases().Create(name); err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Databases().Delete(name)
+	conn, name := setupLifecycleDB(t, "")
 
 	async, err := conn.Transaction(name, Read)
 	if err != nil {
