@@ -45,7 +45,7 @@ func TestManager_Update_MultiValuedSliceAttribute(t *testing.T) {
 	mgr := MustNewManager[testTagged](NewDatabase(conn, "test_db"))
 
 	e := &testTagged{Label: "doc1", Tags: []string{"alpha", "beta"}}
-	e.SetIID("0xTAG1")
+	e.SetIID("0xDA61")
 	if err := mgr.Update(context.Background(), e); err != nil {
 		t.Fatalf("Update failed: %v", err)
 	}
@@ -69,7 +69,7 @@ func TestManager_Update_EmptySliceDeletesOnly(t *testing.T) {
 	mgr := MustNewManager[testTagged](NewDatabase(conn, "test_db"))
 
 	e := &testTagged{Label: "doc1", Tags: nil}
-	e.SetIID("0xTAG1")
+	e.SetIID("0xDA61")
 	if err := mgr.Update(context.Background(), e); err != nil {
 		t.Fatalf("Update failed: %v", err)
 	}
@@ -617,5 +617,74 @@ func TestQuery_Update_DeterministicAttrOrder(t *testing.T) {
 	}
 	if age, email, name := strings.Index(first, "has age"), strings.Index(first, "has email"), strings.Index(first, "has name"); age >= email || email >= name {
 		t.Errorf("expected sorted attribute order (age < email < name):\n%s", first)
+	}
+}
+
+func TestManager_BatchWritesUseBoundTransaction(t *testing.T) {
+	registerTestTypes(t)
+	mgr, tx, conn := boundTxFixture(t, [][]map[string]any{
+		{{"_iid": "0x01"}}, {{"_iid": "0x02"}},
+		{{"_iid": "0x01"}}, {{"_iid": "0x02"}},
+	})
+	for _, write := range []func(context.Context, []*testPerson) error{mgr.InsertMany, mgr.PutMany} {
+		if err := write(t.Context(), []*testPerson{{Name: "Alice"}, {Name: "Bob"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if conn.idx != 1 || !tx.IsOpen() || len(tx.queries) != 4 {
+		t.Fatalf("transactions=%d open=%t queries=%d", conn.idx, tx.IsOpen(), len(tx.queries))
+	}
+}
+
+func TestManager_InsertCommitFailureKeepsIID(t *testing.T) {
+	registerTestTypes(t)
+	tx := &mockTx{responses: [][]map[string]any{{{"_iid": "0x1234"}}}, commitErr: errors.New("commit failed")}
+	mgr := MustNewManager[testPerson](NewDatabase(&mockConn{txs: []*mockTx{tx}}, "test"))
+	person := &testPerson{Name: "Alice"}
+	if err := mgr.Insert(t.Context(), person); !errors.Is(err, tx.commitErr) || person.GetIID() != "" {
+		t.Fatalf("err=%v IID=%q", err, person.GetIID())
+	}
+}
+
+func TestManager_RejectsInvalidWriteIIDs(t *testing.T) {
+	registerTestTypes(t)
+	conn := &mockConn{}
+	db := NewDatabase(conn, "test")
+	mgr := MustNewManager[testPerson](db)
+	p := &testPerson{Name: "Alice"}
+	p.SetIID("0xZZ")
+	for _, err := range []error{
+		mgr.Update(t.Context(), p),
+		mgr.UpdateMany(t.Context(), []*testPerson{p}),
+		mgr.Delete(t.Context(), p),
+		MustNewManager[testEmployment](db).Insert(t.Context(), &testEmployment{Employee: p}),
+	} {
+		if err == nil || !strings.Contains(err.Error(), "invalid IID") {
+			t.Errorf("expected invalid IID error, got %v", err)
+		}
+	}
+}
+
+func TestAggregateRejectsUnknownReducers(t *testing.T) {
+	registerTestTypes(t)
+	mgr := MustNewManager[testPerson](NewDatabase(&mockConn{}, "test"))
+	spec := AggregateSpec{Fn: "unknown", Attr: "age"}
+	_, err := mgr.Query().Aggregate(t.Context(), spec)
+	_, groupErr := mgr.Query().GroupBy("name").Aggregate(t.Context(), spec)
+	for _, e := range []error{err, groupErr} {
+		if e == nil || !strings.Contains(e.Error(), "unknown") {
+			t.Errorf("expected reducer error, got %v", e)
+		}
+	}
+}
+
+func TestManager_WriteRequiresOneIID(t *testing.T) {
+	registerTestTypes(t)
+	for _, rows := range [][]map[string]any{nil, {{}}, {{"_iid": "0x01"}, {"_iid": "0x02"}}} {
+		tx := &mockTx{responses: [][]map[string]any{rows}}
+		mgr := MustNewManager[testPerson](NewDatabase(&mockConn{txs: []*mockTx{tx}}, "test"))
+		if err := mgr.Insert(t.Context(), &testPerson{Name: "Alice"}); err == nil || tx.committed || !tx.closed {
+			t.Fatalf("invalid write result %+v: err=%v committed=%t closed=%t", rows, err, tx.committed, tx.closed)
+		}
 	}
 }

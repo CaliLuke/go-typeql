@@ -782,8 +782,8 @@ func TestQuery_GroupBy(t *testing.T) {
 		t.Fatalf("GroupBy.Aggregate failed: %v", err)
 	}
 
-	if len(results) != 2 {
-		t.Fatalf("expected 2 groups, got %d", len(results))
+	if len(results) != 2 || results["Marketing"]["sum_age"] != 90 {
+		t.Fatalf("unexpected groups: %v", results)
 	}
 
 	if got := results["Engineering"]["sum_age"]; got != 120 {
@@ -916,4 +916,20 @@ func TestQuery_Chaining(t *testing.T) {
 	assertContains(t, q, "offset 5;")
 	assertContains(t, q, "limit 10;")
 	assertContains(t, q, "fetch")
+}
+
+func TestUpdateWithRejectsNilCallbackBeforeOpeningTransaction(t *testing.T) {
+	registerTestTypes(t)
+	mgr := MustNewManager[testPerson](NewDatabase(&mockConn{}, "test"))
+	if _, err := mgr.Query().UpdateWith(t.Context(), nil); err == nil || !strings.Contains(err.Error(), "callback") {
+		t.Fatalf("expected callback error, got %v", err)
+	}
+}
+
+func TestFunctionQueryRejectsInvalidName(t *testing.T) {
+	for _, name := range []string{"", "::fn", "std::::log10", "std::math::log10;", "f()"} {
+		if _, err := NewFunctionQuery(nil, name).Execute(t.Context()); err == nil {
+			t.Errorf("accepted invalid function name %q", name)
+		}
+	}
 }

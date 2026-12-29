@@ -1,4 +1,3 @@
-// Package gotype provides mechanisms for hydrating Go structs from TypeDB results.
 package gotype
 
 import (
@@ -58,7 +57,9 @@ func hydrateValueWithDepth(v reflect.Value, info *ModelInfo, data map[string]any
 				if visited[iidStr] {
 					return nil // cycle detected — stop recursion, leave fields at zero values
 				}
+				// Only ancestors form a cycle. Sibling roles can share a player.
 				visited[iidStr] = true
+				defer delete(visited, iidStr)
 			}
 			setIIDWithInfo(v, info, iidStr)
 		}
@@ -120,8 +121,7 @@ func hydrateValueWithDepth(v reflect.Value, info *ModelInfo, data map[string]any
 // HydrateNew is a convenience function that creates a new instance of type T,
 // hydrates it with the provided data, and returns a pointer to it.
 func HydrateNew[T any](data map[string]any) (*T, error) {
-	var zero T
-	t := reflect.TypeOf(zero)
+	t := reflect.TypeFor[T]()
 	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
@@ -212,6 +212,20 @@ func setFieldValue(field reflect.Value, fi *FieldInfo, val any) error {
 		return setSliceField(field, fi, val)
 	}
 
+	// Polymorphic projections use a list if any sibling owns many values.
+	if list, ok := val.([]any); ok {
+		switch len(list) {
+		case 0:
+			return nil
+		case 1:
+			val = unwrapValue(list[0])
+			if val == nil {
+				return nil
+			}
+		default:
+			return fmt.Errorf("expected one value, got %d", len(list))
+		}
+	}
 	if trySetScalarField(field, fi, val) {
 		return nil
 	}

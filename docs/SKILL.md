@@ -839,8 +839,8 @@ The registry also generates convenience functions: `GetEntityKeys()`, `IsAbstrac
 - N-role relation support (not limited to binary relations)
 - Comment annotations: `# @key value`, `# @key(value)`, `# @key` above type definitions
   (blank lines and plain comments between annotation and definition are allowed)
-- Inheritance propagation: parent `owns`/`plays` merged into children; cyclic `sub`
-  declarations are rejected with a clear error instead of crashing
+- Subtypes inherit `owns` and `relates` clauses. Explicit players take priority over
+  inherited roles from abstract types. The generator rejects cyclic `sub` declarations.
 - Attribute subtyping: `attribute email sub name;` and abstract attributes parse; subtypes
   inherit the parent's value type when they omit a `value` clause
 - List syntax: `owns nicknames[]` / `relates members[]` parse and surface as

@@ -1,4 +1,3 @@
-// Package gotype provides utilities for formatting Go values into TypeQL syntax.
 package gotype
 
 import (

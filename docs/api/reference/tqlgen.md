@@ -8,10 +8,6 @@ import "github.com/CaliLuke/go-typeql/v3/tqlgen"
 
 Package tqlgen provides tools for parsing TypeQL schemas and generating Go code from them.
 
-Package tqlgen provides utilities for transforming TypeDB names into Go\-idiomatic names.
-
-Package tqlgen provides code generation from TypeQL schemas.
-
 ## Index
 
 - [Variables](<#variables>)
@@ -114,7 +110,7 @@ func ExtractAnnotations(input string) map[string]map[string]string
 ExtractAnnotations parses comment annotations of the form "\# @key value" from schema text. Returns a map of type name \-\> annotation map.
 
 <a name="Render"></a>
-## func [Render](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/render.go#L57>)
+## func [Render](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/render.go#L58>)
 
 ```go
 func Render(w io.Writer, schema *ParsedSchema, cfg RenderConfig) error
@@ -123,7 +119,7 @@ func Render(w io.Writer, schema *ParsedSchema, cfg RenderConfig) error
 Render processes a ParsedSchema and writes the generated Go source code, gofmt\-formatted, to the provided writer. It returns an error when two schema labels would fold to the same Go identifier \(e.g. "user\-name" and "user\_name"\), since the generated code would not compile, and when the rendered output is not valid Go \(the raw output is still written so it can be inspected\). Non\-fatal issues \(unknown value types, undefined attributes, roles with no resolvable player, skipped functions\) are reported to cfg.WarnWriter \(os.Stderr by default\).
 
 <a name="RenderDTO"></a>
-## func [RenderDTO](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/dto.go#L426>)
+## func [RenderDTO](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/dto.go#L405>)
 
 ```go
 func RenderDTO(w io.Writer, data *DTOData) error
@@ -132,7 +128,7 @@ func RenderDTO(w io.Writer, data *DTOData) error
 RenderDTO writes a gofmt\-formatted DTO Go file from DTOData. It returns an error when data.PackageName is empty \(the generated file would not be valid Go\) or when the rendered output fails to format.
 
 <a name="RenderLeafConstants"></a>
-## func [RenderLeafConstants](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L584>)
+## func [RenderLeafConstants](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L483>)
 
 ```go
 func RenderLeafConstants(w io.Writer, schema *ParsedSchema, cfg LeafConstantsConfig) error
@@ -141,7 +137,7 @@ func RenderLeafConstants(w io.Writer, schema *ParsedSchema, cfg LeafConstantsCon
 RenderLeafConstants writes a standalone, gofmt\-formatted leaf package containing only type, relation, and enum constants. This package has zero internal dependencies, making it safe to import from any package. It returns an error when cfg.PackageName is empty.
 
 <a name="RenderRegistry"></a>
-## func [RenderRegistry](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L563>)
+## func [RenderRegistry](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L462>)
 
 ```go
 func RenderRegistry(w io.Writer, data *RegistryData) error
@@ -150,7 +146,7 @@ func RenderRegistry(w io.Writer, data *RegistryData) error
 RenderRegistry writes a complete, gofmt\-formatted schema registry Go file from RegistryData. It returns an error when data.PackageName is empty \(the generated file would not be valid Go\) or when the rendered output fails to format.
 
 <a name="ToPascalCase"></a>
-## func [ToPascalCase](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/naming.go#L17>)
+## func [ToPascalCase](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/naming.go#L16>)
 
 ```go
 func ToPascalCase(name string) string
@@ -159,7 +155,7 @@ func ToPascalCase(name string) string
 ToPascalCase transforms a kebab\-case or snake\_case string into PascalCase.
 
 <a name="ToPascalCaseAcronyms"></a>
-## func [ToPascalCaseAcronyms](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/naming.go#L54>)
+## func [ToPascalCaseAcronyms](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/naming.go#L53>)
 
 ```go
 func ToPascalCaseAcronyms(name string) string
@@ -168,7 +164,7 @@ func ToPascalCaseAcronyms(name string) string
 ToPascalCaseAcronyms transforms a string into PascalCase while preserving the casing of common Go acronyms.
 
 <a name="ToSnakeCase"></a>
-## func [ToSnakeCase](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/naming.go#L36>)
+## func [ToSnakeCase](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/naming.go#L35>)
 
 ```go
 func ToSnakeCase(name string) string
@@ -228,7 +224,7 @@ type AttrDef struct {
 ```
 
 <a name="AttributeSpec"></a>
-## type [AttributeSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L81-L103>)
+## type [AttributeSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L83-L105>)
 
 AttributeSpec describes a TypeQL attribute definition.
 
@@ -350,7 +346,7 @@ type DTOConfig struct {
 ```
 
 <a name="DTOData"></a>
-## type [DTOData](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/dto.go#L12-L46>)
+## type [DTOData](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/dto.go#L15-L49>)
 
 DTOData holds all schema\-derived data for DTO code generation.
 
@@ -393,7 +389,7 @@ type DTOData struct {
 ```
 
 <a name="BuildDTOData"></a>
-### func [BuildDTOData](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/dto.go#L116>)
+### func [BuildDTOData](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/dto.go#L119>)
 
 ```go
 func BuildDTOData(schema *ParsedSchema, cfg DTOConfig) *DTOData
@@ -460,7 +456,7 @@ type EntityFieldOverride struct {
 ```
 
 <a name="EntitySpec"></a>
-## type [EntitySpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L106-L122>)
+## type [EntitySpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L108-L124>)
 
 EntitySpec describes a TypeQL entity definition.
 
@@ -485,7 +481,7 @@ type EntitySpec struct {
 ```
 
 <a name="EnumCtx"></a>
-## type [EnumCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L89>)
+## type [EnumCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L91>)
 
 EnumCtx holds enum constants derived from @values constraints.
 
@@ -494,7 +490,7 @@ type EnumCtx = enumCtx
 ```
 
 <a name="EnumValueCtx"></a>
-## type [EnumValueCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L92>)
+## type [EnumValueCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L94>)
 
 EnumValueCtx holds a single enum constant.
 
@@ -503,7 +499,7 @@ type EnumValueCtx = enumValueCtx
 ```
 
 <a name="FunBodyTok"></a>
-## type [FunBodyTok](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/parser.go#L267-L269>)
+## type [FunBodyTok](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/parser.go#L263-L265>)
 
 FunBodyTok matches any token except the keywords that open a new top\-level definition \(or another fun\), so the parser exits the function body at the next definition instead of swallowing the rest of the file. Limitation: a function body using one of these words as a bare label \(e.g. \`$t sub entity\`\) ends the body early at that word.
 
@@ -514,7 +510,7 @@ type FunBodyTok struct {
 ```
 
 <a name="FunDef"></a>
-## type [FunDef](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/parser.go#L257-L260>)
+## type [FunDef](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/parser.go#L253-L256>)
 
 FunDef parses: fun name \<body tokens until the next top\-level definition or EOF\> The body is captured as a flat list of tokens for signature extraction.
 
@@ -526,7 +522,7 @@ type FunDef struct {
 ```
 
 <a name="FunctionSpec"></a>
-## type [FunctionSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L33-L44>)
+## type [FunctionSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L35-L46>)
 
 FunctionSpec describes the signature of a TypeQL function definition.
 
@@ -546,7 +542,7 @@ type FunctionSpec struct {
 ```
 
 <a name="JSONSchemaCtx"></a>
-## type [JSONSchemaCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L125-L129>)
+## type [JSONSchemaCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L127-L131>)
 
 JSONSchemaCtx holds a JSON schema fragment for a single type.
 
@@ -559,7 +555,7 @@ type JSONSchemaCtx struct {
 ```
 
 <a name="JSONSchemaPropCtx"></a>
-## type [JSONSchemaPropCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L132-L135>)
+## type [JSONSchemaPropCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L134-L137>)
 
 JSONSchemaPropCtx describes a single property in a JSON schema fragment.
 
@@ -571,7 +567,7 @@ type JSONSchemaPropCtx struct {
 ```
 
 <a name="KVCtx"></a>
-## type [KVCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L95-L97>)
+## type [KVCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L97-L99>)
 
 KVCtx is a simple key\-value pair.
 
@@ -582,7 +578,7 @@ type KVCtx struct {
 ```
 
 <a name="KVMapCtx"></a>
-## type [KVMapCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L119-L122>)
+## type [KVMapCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L121-L124>)
 
 KVMapCtx is a key with a map of string key\-value pairs \(for annotations\).
 
@@ -594,7 +590,7 @@ type KVMapCtx struct {
 ```
 
 <a name="KVSliceCtx"></a>
-## type [KVSliceCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L100-L103>)
+## type [KVSliceCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L102-L105>)
 
 KVSliceCtx is a key with multiple string values.
 
@@ -606,7 +602,7 @@ type KVSliceCtx struct {
 ```
 
 <a name="LeafConstantsConfig"></a>
-## type [LeafConstantsConfig](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L571-L578>)
+## type [LeafConstantsConfig](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L470-L477>)
 
 LeafConstantsConfig configures leaf constants package generation.
 
@@ -634,7 +630,7 @@ type MetaAnnot struct {
 ```
 
 <a name="MetaSpec"></a>
-## type [MetaSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L25-L30>)
+## type [MetaSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L27-L32>)
 
 MetaSpec describes a TypeDB @meta\("key", "value"\) annotation.
 
@@ -661,7 +657,7 @@ type OwnsDef struct {
 ```
 
 <a name="OwnsSpec"></a>
-## type [OwnsSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L146-L161>)
+## type [OwnsSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L148-L163>)
 
 OwnsSpec describes an "owns attribute" clause in an entity or relation definition.
 
@@ -685,7 +681,7 @@ type OwnsSpec struct {
 ```
 
 <a name="ParameterSpec"></a>
-## type [ParameterSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L47-L52>)
+## type [ParameterSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L49-L54>)
 
 ParameterSpec describes a single parameter of a TypeQL function.
 
@@ -699,7 +695,7 @@ type ParameterSpec struct {
 ```
 
 <a name="ParsedSchema"></a>
-## type [ParsedSchema](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L11-L22>)
+## type [ParsedSchema](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L13-L24>)
 
 ParsedSchema holds all components extracted from a TypeQL schema file, including attribute, entity, and relation definitions, as well as functions and structs.
 
@@ -719,7 +715,7 @@ type ParsedSchema struct {
 ```
 
 <a name="ParseSchema"></a>
-### func [ParseSchema](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/parser.go#L209>)
+### func [ParseSchema](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/parser.go#L211>)
 
 ```go
 func ParseSchema(input string) (*ParsedSchema, error)
@@ -728,7 +724,7 @@ func ParseSchema(input string) (*ParsedSchema, error)
 ParseSchema parses a TypeQL schema string into a ParsedSchema structure. It handles attribute, entity, relation, function, and struct definitions. Function blocks are parsed by the grammar natively — no pre\-processing needed.
 
 <a name="ParseSchemaFile"></a>
-### func [ParseSchemaFile](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/parser.go#L230>)
+### func [ParseSchemaFile](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/parser.go#L226>)
 
 ```go
 func ParseSchemaFile(path string) (*ParsedSchema, error)
@@ -743,7 +739,7 @@ ParseSchemaFile reads a TypeQL schema from the specified file path and parses it
 func (s *ParsedSchema) AccumulateInheritance() error
 ```
 
-AccumulateInheritance propagates owns/plays from parent entities/relations to their children, so each child has the complete set of fields. It returns an error when the schema declares an inheritance cycle \(e.g. \`a sub b\` and \`b sub a\`\), which would otherwise recurse forever. Types whose parent is not defined in the schema are left as\-is.
+AccumulateInheritance copies owns and relates clauses to subtypes. It keeps explicit plays declarations separate from inherited roles. It returns an error for inheritance cycles and ignores unknown parents.
 
 <a name="PlaysDef"></a>
 ## type [PlaysDef](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/parser.go#L65-L69>)
@@ -759,7 +755,7 @@ type PlaysDef struct {
 ```
 
 <a name="PlaysSpec"></a>
-## type [PlaysSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L164-L173>)
+## type [PlaysSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L166-L175>)
 
 PlaysSpec describes a "plays relation:role" clause.
 
@@ -819,7 +815,7 @@ type RegexAnnot struct {
 ```
 
 <a name="RegistryConfig"></a>
-## type [RegistryConfig](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L14-L37>)
+## type [RegistryConfig](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L16-L39>)
 
 RegistryConfig specifies settings for generating a schema registry.
 
@@ -851,7 +847,7 @@ type RegistryConfig struct {
 ```
 
 <a name="RegistryData"></a>
-## type [RegistryData](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L40-L80>)
+## type [RegistryData](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L42-L82>)
 
 RegistryData holds all schema\-derived data for registry code generation.
 
@@ -900,7 +896,7 @@ type RegistryData struct {
 ```
 
 <a name="BuildRegistryData"></a>
-### func [BuildRegistryData](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L141>)
+### func [BuildRegistryData](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L143>)
 
 ```go
 func BuildRegistryData(schema *ParsedSchema, cfg RegistryConfig) *RegistryData
@@ -909,7 +905,7 @@ func BuildRegistryData(schema *ParsedSchema, cfg RegistryConfig) *RegistryData
 BuildRegistryData populates a RegistryData from a parsed schema. The schema should have AccumulateInheritance\(\) called before this. PackageName is required to render the result: RenderRegistry returns an error when it is empty.
 
 <a name="RelSchemaCtx"></a>
-## type [RelSchemaCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L113-L116>)
+## type [RelSchemaCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L115-L118>)
 
 RelSchemaCtx describes a relation's role schema with N roles.
 
@@ -935,7 +931,7 @@ type RelatesDef struct {
 ```
 
 <a name="RelatesSpec"></a>
-## type [RelatesSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L176-L189>)
+## type [RelatesSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L178-L191>)
 
 RelatesSpec describes a "relates role" clause in a relation definition.
 
@@ -986,7 +982,7 @@ type RelationDef struct {
 ```
 
 <a name="RelationSpec"></a>
-## type [RelationSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L125-L143>)
+## type [RelationSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L127-L145>)
 
 RelationSpec describes a TypeQL relation definition.
 
@@ -1013,7 +1009,7 @@ type RelationSpec struct {
 ```
 
 <a name="RenderConfig"></a>
-## type [RenderConfig](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/render.go#L19-L36>)
+## type [RenderConfig](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/render.go#L20-L37>)
 
 RenderConfig specifies the settings for generating Go code from a TypeQL schema.
 
@@ -1039,7 +1035,7 @@ type RenderConfig struct {
 ```
 
 <a name="DefaultConfig"></a>
-### func [DefaultConfig](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/render.go#L39>)
+### func [DefaultConfig](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/render.go#L40>)
 
 ```go
 func DefaultConfig() RenderConfig
@@ -1048,9 +1044,9 @@ func DefaultConfig() RenderConfig
 DefaultConfig returns a standard RenderConfig with sensible defaults.
 
 <a name="RoleCtx"></a>
-## type [RoleCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L106-L110>)
+## type [RoleCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L108-L112>)
 
-RoleCtx describes a single role in a relation: its name and which entity types can fill it.
+RoleCtx describes a single role in a relation: its name and which types can fill it.
 
 ```go
 type RoleCtx struct {
@@ -1061,7 +1057,7 @@ type RoleCtx struct {
 ```
 
 <a name="SimpleDef"></a>
-## type [SimpleDef](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/parser.go#L247-L253>)
+## type [SimpleDef](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/parser.go#L243-L249>)
 
 SimpleDef represents a single top\-level definition within a TypeQL define block.
 
@@ -1106,7 +1102,7 @@ type StructFieldP struct {
 ```
 
 <a name="StructFieldSpec"></a>
-## type [StructFieldSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L67-L78>)
+## type [StructFieldSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L69-L80>)
 
 StructFieldSpec describes a single field within a TypeQL struct.
 
@@ -1126,7 +1122,7 @@ type StructFieldSpec struct {
 ```
 
 <a name="StructSpec"></a>
-## type [StructSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L55-L64>)
+## type [StructSpec](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/model.go#L57-L66>)
 
 StructSpec describes a TypeQL struct definition, which is a collection of named fields.
 
@@ -1167,7 +1163,7 @@ type SubkeyAnnot struct {
 ```
 
 <a name="TQLFileSimple"></a>
-## type [TQLFileSimple](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/parser.go#L241-L244>)
+## type [TQLFileSimple](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/parser.go#L237-L240>)
 
 TQLFileSimple is the top\-level grammar for a TypeQL define block.
 
@@ -1179,7 +1175,7 @@ type TQLFileSimple struct {
 ```
 
 <a name="TypeConstCtx"></a>
-## type [TypeConstCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L83-L86>)
+## type [TypeConstCtx](<https://github.com/CaliLuke/go-typeql/blob/main/tqlgen/registry.go#L85-L88>)
 
 TypeConstCtx holds a Go constant name and its string value.
 

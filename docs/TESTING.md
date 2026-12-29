@@ -10,16 +10,16 @@ go-typeql uses a two-tier testing approach:
 ## Running Tests
 
 ```bash
-# Unit tests (738 tests, no DB required)
+# Unit tests (no DB required)
 make test-unit
 # Or directly:
-go test ./ast/... ./given/... ./gotype/... ./tqlgen/...
+go test ./...
 
 # Integration tests (requires TypeDB + Rust library)
 docker compose up -d
 make test-integration
 # Or directly:
-TEST_DB_ADDRESS=localhost:1730 TYPEDB_GO_COMPOSE_PORT_MAP=1 go test -tags "cgo,typedb,integration" ./driver/... ./gotype/...
+TEST_DB_ADDRESS=localhost:1730 TYPEDB_GO_COMPOSE_PORT_MAP=1 go test -count=1 -tags "cgo,typedb,integration" ./ast/... ./driver/... ./gotype/...
 
 # Rust FFI and direct TypeQL parser tests
 make test-rust
@@ -30,6 +30,11 @@ make lint
 # Benchmarks (records results in benchmarks/benchmarks.sqlite)
 make bench
 ```
+
+### Optional workloads
+
+To compare the filter compiler with the Lean model, run `(cd formal/lean && lake build diffmodel)` before the tests.
+To include the concurrent workload, run `TYPEDB_GO_PERF_WORKLOAD=1 make test-integration`.
 
 ## Test Organization
 

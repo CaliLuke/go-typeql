@@ -77,9 +77,7 @@ func linkedNames(t *testing.T, ctx context.Context, db *gotype.Database, query s
 // relation with several players of the list role plus a scalar role, and
 // verify every player is linked.
 func TestIntegration_GeneratedListRole(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[LrPerson]()
-	})
+	db := setupTestDBWith(t, gotype.Register[LrPerson])
 	ctx := context.Background()
 	defineListRoleSchema(t, ctx, db)
 
@@ -115,9 +113,7 @@ func TestIntegration_GeneratedListRole(t *testing.T) {
 // TestIntegration_GeneratedManyCardRole exercises the @card(0..) variant of
 // the generated slice-role shape against its real schema definition.
 func TestIntegration_GeneratedManyCardRole(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[LrPerson]()
-	})
+	db := setupTestDBWith(t, gotype.Register[LrPerson])
 	ctx := context.Background()
 	defineListRoleSchema(t, ctx, db)
 

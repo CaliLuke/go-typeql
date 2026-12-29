@@ -313,3 +313,24 @@ func TestHydrateAny_UnregisteredType(t *testing.T) {
 		t.Fatal("expected error for unregistered type")
 	}
 }
+
+func TestHydrate_SiblingRolesSharePlayerIID(t *testing.T) {
+	type transfer struct {
+		BaseRelation
+		Sender    *TestPerson `typedb:"role:sender"`
+		Recipient *TestPerson `typedb:"role:recipient"`
+	}
+	ClearRegistry()
+	MustRegister[TestPerson]()
+	MustRegister[transfer]()
+	player := map[string]any{"_iid": "0x01", "name": "Alice"}
+	got, err := HydrateNew[transfer](map[string]any{"_iid": "0x02", "sender": player, "recipient": player})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, role := range []*TestPerson{got.Sender, got.Recipient} {
+		if role == nil || role.GetIID() != "0x01" || role.Name != "Alice" {
+			t.Fatalf("incomplete role player: %+v", role)
+		}
+	}
+}

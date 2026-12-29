@@ -39,6 +39,7 @@ func TestQueryEachCallbackSafety(t *testing.T) {
 				ctx, cancel = context.WithTimeout(ctx, 5*time.Second)
 				defer cancel()
 			}
+			t.Run("panic", func(t *testing.T) { testCallbackPanic(t, conn, name, ctx) })
 			t.Run("reentry", func(t *testing.T) { testCallbackReentry(t, conn, name, ctx) })
 			t.Run("close", func(t *testing.T) { testCallbackClose(t, conn, name, ctx) })
 			t.Run("error", func(t *testing.T) {
@@ -67,7 +68,6 @@ func TestQueryEachCallbackSafety(t *testing.T) {
 	}
 	t.Run("cancellation", testCallbackCancellation)
 	t.Run("abandoned_nested_call", testCallbackAbandonedNestedCall)
-	t.Run("panic", testCallbackPanic)
 }
 
 func setupCallbackDB(t *testing.T) (*Driver, string) {
@@ -252,8 +252,8 @@ func testCallbackAbandonedNestedCall(t *testing.T) {
 	}
 }
 
-func testCallbackPanic(t *testing.T) {
-	conn, name := setupCallbackDB(t)
+func testCallbackPanic(t *testing.T, conn *Driver, name string, ctx context.Context) {
+	t.Helper()
 	tx, err := conn.Transaction(name, Read)
 	if err != nil {
 		t.Fatal(err)
@@ -265,12 +265,33 @@ func testCallbackPanic(t *testing.T) {
 				t.Fatalf("callback panic = %v", got)
 			}
 		}()
-		_ = tx.QueryEachWithContext(context.Background(), callbackQuery, func(int, map[string]any) error { panic("consumer panic") })
+		_ = tx.QueryEachWithContext(ctx, callbackQuery, func(int, map[string]any) error { panic("consumer panic") })
 	}()
 	if _, err := tx.Query(callbackQuery); err != nil {
 		t.Fatalf("query after recovered callback panic: %v", err)
 	}
 	if err := tx.CloseChecked(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCommitWaitsForResultDelivery(t *testing.T) {
+	conn, name := setupCallbackDB(t)
+	tx, err := conn.Transaction(name, Write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Close()
+	// Simulate the interval after the native write, before the worker
+	// delivers the result. The transaction mutex is free at this point.
+	if !tx.beginContextCall() {
+		t.Fatal("cannot start the context call")
+	}
+	if err := tx.Commit(); !errors.Is(err, ErrTransactionBusy) {
+		t.Fatalf("commit before delivery: %v", err)
+	}
+	tx.finishContextCall()
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit after delivery: %v", err)
 	}
 }

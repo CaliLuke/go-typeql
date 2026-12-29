@@ -1,4 +1,3 @@
-// Package gotype provides a sequential, file-based migration runner for TypeDB.
 package gotype
 
 import (

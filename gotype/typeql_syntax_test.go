@@ -97,7 +97,7 @@ func TestTypeQLSyntax_CRUDQueries(t *testing.T) {
 		assertTypeQL(t, "keyed entity put/fetch", writeTx.queries[0], "")
 	})
 	t.Run("keyless relation put", func(t *testing.T) {
-		writeTx := &mockTx{}
+		writeTx := &mockTx{responses: [][]map[string]any{{{"_iid": "0xABC123"}}}}
 		mgr := MustNewManager[testEmployment](NewDatabase(&mockConn{txs: []*mockTx{writeTx}}, "test_db"))
 		p := &testPerson{Name: "Alice"}
 		p.SetIID("0xABC123")
@@ -128,17 +128,16 @@ func TestTypeQLSyntax_CRUDQueries(t *testing.T) {
 		if err := mgr.Insert(context.Background(), &testPerson{Name: "Alice", Email: "a@example.com", Age: &age}); err != nil {
 			t.Fatalf("Insert failed: %v", err)
 		}
-		for i, q := range writeTx.queries {
+		for _, q := range writeTx.queries {
 			assertTypeQL(t, "insert query", q, "")
-			_ = i
 		}
 	})
 
 	t.Run("grouped delete and strict existence", func(t *testing.T) {
 		registerTestTypes(t)
-		readTx := &mockTx{responses: [][]map[string]any{{{"_iid": "0x01"}, {"_iid": "0x02"}}}}
-		writeTx := &mockTx{}
-		mgr := MustNewManager[testPerson](NewDatabase(&mockConn{txs: []*mockTx{readTx, writeTx}}, "test_db"))
+		tx := &mockTx{responses: [][]map[string]any{{{"_iid": "0x01"}, {"_iid": "0x02"}}}}
+
+		mgr := MustNewManager[testPerson](NewDatabase(&mockConn{txs: []*mockTx{tx}}, "test_db"))
 		first := &testPerson{Name: "Alice"}
 		first.SetIID("0x01")
 		second := &testPerson{Name: "Bob"}
@@ -146,8 +145,8 @@ func TestTypeQLSyntax_CRUDQueries(t *testing.T) {
 		if err := mgr.DeleteMany(context.Background(), []*testPerson{first, second}, WithStrict()); err != nil {
 			t.Fatal(err)
 		}
-		assertTypeQL(t, "grouped strict existence", readTx.queries[0], "")
-		assertTypeQL(t, "grouped delete", writeTx.queries[0], "")
+		assertTypeQL(t, "grouped strict existence", tx.queries[0], "")
+		assertTypeQL(t, "grouped delete", tx.queries[1], "")
 	})
 
 	t.Run("batch insert with typed rows", func(t *testing.T) {
@@ -733,6 +732,12 @@ func TestTypeQLSyntax_MigrationStatements(t *testing.T) {
 // migration state tracker emits, including the record insert that executes
 // inside the same schema transaction as the plan (issue #55).
 func TestTypeQLSyntax_MigrationStateQueries(t *testing.T) {
+	tx := &mockTx{responses: [][]map[string]any{{{"count": 0}}}}
+	state := NewMigrationState(NewDatabase(&mockConn{txs: []*mockTx{tx}}, "test"))
+	if _, err := state.IsApplied(t.Context(), `a"b\c`); err != nil {
+		t.Fatal(err)
+	}
+	assertTypeQL(t, "migration lookup", tx.queries[0], "")
 	assertTypeQL(t, "migration tracking schema", migrationSchemaSQL, "")
 	assertTypeQL(t, "migration record insert", recordQuery("abc123", `add 1 attribute(s): "quoted"`), "")
 }
@@ -756,5 +761,83 @@ func TestTypeQLSyntax_NativeRenameStatements(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			assertTypeQL(t, tt.name, tt.query, "")
 		})
+	}
+}
+
+func TestTypeQLSyntax_AggregatesAndFunctions(t *testing.T) {
+	registerTestTypes(t)
+	q, tx, _ := boundTxFixture(t, nil)
+	var specs []AggregateSpec
+	for _, fn := range []string{"sum", "avg", "min", "max", "median", "std", "variance", "count"} {
+		specs = append(specs, AggregateSpec{Fn: fn, Attr: "age"})
+	}
+	if _, err := q.Query().Filter(Gt("age", 10)).Aggregate(t.Context(), specs...); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.Query().GroupBy("name").Aggregate(t.Context(), specs...); err != nil {
+		t.Fatal(err)
+	}
+	for _, query := range tx.queries {
+		assertTypeQL(t, "aggregate", query, "")
+	}
+	assertTypeQL(t, "function", NewFunctionQuery(q.db, "get_user_score").Arg("Alice").Arg(42).Build(), "")
+}
+
+func TestTypeQLSyntax_FunctionIdentifiers(t *testing.T) {
+	for _, name := range []string{"café", "平均", "_name", "std::math::log10", "std :: math :: abs"} {
+		tx := &mockTx{}
+		db := NewDatabase(&mockConn{txs: []*mockTx{tx}}, "test")
+		if _, err := NewFunctionQuery(db, name).Arg(1).Execute(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		assertTypeQL(t, name, tx.queries[0], "")
+	}
+}
+
+func TestTypeQLSyntax_PolymorphicSiblingCardinality(t *testing.T) {
+	type scoreRoot struct {
+		BaseEntity `typedb:"abstract"`
+	}
+	type oneScore struct {
+		BaseEntity `typedb:"sub:score-root"`
+		Score      int `typedb:"score"`
+	}
+	type scoreGroup struct {
+		BaseEntity `typedb:"abstract,sub:score-root"`
+	}
+	type severalScores struct {
+		BaseEntity `typedb:"sub:score-group"`
+		Scores     []int `typedb:"score"`
+	}
+	ClearRegistry()
+	defer ClearRegistry()
+	MustRegister[scoreRoot]()
+	MustRegister[oneScore]()
+	MustRegister[scoreGroup]()
+	MustRegister[severalScores]()
+	tx := &mockTx{responses: [][]map[string]any{
+		{{"_type": "one-score", "score": []any{map[string]any{"value": 7}}}},
+		{{"_type": "several-scores", "score": []any{3, 4}}},
+		{{"_type": "one-score", "score": []any{}}},
+		{{"_type": "one-score", "score": []any{3, 4}}},
+	}}
+	mgr := MustNewManager[scoreRoot](NewDatabase(&mockConn{txs: []*mockTx{tx, tx, tx, tx}}, "test"))
+	get := func() (any, error) {
+		item, _, err := mgr.GetByIIDPolymorphicAny(t.Context(), "0x01")
+		return item, err
+	}
+	if item, err := get(); err != nil || item.(*oneScore).Score != 7 {
+		t.Fatalf("scalar: %#v %v", item, err)
+	}
+	assertTypeQL(t, "mixed cardinality", tx.queries[0], "")
+	assertContains(t, tx.queries[0], `"score": [$e.score]`)
+	if item, err := get(); err != nil || len(item.(*severalScores).Scores) != 2 {
+		t.Fatalf("list: %#v %v", item, err)
+	}
+	if item, err := get(); err != nil || item.(*oneScore).Score != 0 {
+		t.Fatalf("absent: %#v %v", item, err)
+	}
+	if _, err := get(); err == nil {
+		t.Fatal("multiple values silently assigned to a scalar")
 	}
 }

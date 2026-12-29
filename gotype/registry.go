@@ -1,4 +1,3 @@
-// Package gotype provides a central registry for TypeDB model metadata.
 package gotype
 
 import (
@@ -28,8 +27,7 @@ type Registry struct {
 // Register adds a Go struct type to the global registry as a TypeDB model.
 // The type T must embed either BaseEntity or BaseRelation.
 func Register[T any]() error {
-	var zero T
-	t := reflect.TypeOf(zero)
+	t := reflect.TypeFor[T]()
 	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
@@ -71,21 +69,32 @@ func Register[T any]() error {
 // supertype (if registered) must be of the same kind. Callers must hold the
 // registry lock.
 func validateAgainstRegistry(info *ModelInfo, t reflect.Type) error {
-	for _, fi := range info.Fields {
-		for _, other := range globalRegistry.byName {
-			if other.GoType == t {
-				continue
-			}
+	for _, other := range globalRegistry.byName {
+		if other.GoType == t {
+			continue
+		}
+		if other.Supertype == info.TypeName && other.Kind != info.Kind {
+			return fmt.Errorf("registering %s: subtype %q is a different kind (entity vs relation)", t.Name(), other.TypeName)
+		}
+		for _, fi := range info.Fields {
 			if of, ok := other.FieldByAttrName(fi.Tag.Name); ok && of.ValueType != fi.ValueType {
 				return fmt.Errorf("registering %s: attribute %q has value type %s but is already registered with value type %s by %s",
 					t.Name(), fi.Tag.Name, fi.ValueType, of.ValueType, other.GoType.Name())
 			}
 		}
 	}
-	if info.Supertype != "" {
-		if parent, ok := globalRegistry.byName[info.Supertype]; ok && parent.Kind != info.Kind {
-			return fmt.Errorf("registering %s: supertype %q is a different kind (entity vs relation)", t.Name(), info.Supertype)
+	for name, depth := info.Supertype, 0; name != ""; depth++ {
+		if name == info.TypeName || depth >= len(globalRegistry.byName)+1 {
+			return fmt.Errorf("registering %s: inheritance cycle through %q", t.Name(), name)
 		}
+		parent := globalRegistry.byName[name]
+		if parent == nil {
+			break
+		}
+		if parent.Kind != info.Kind {
+			return fmt.Errorf("registering %s: supertype %q is a different kind (entity vs relation)", t.Name(), name)
+		}
+		name = parent.Supertype
 	}
 	return nil
 }
@@ -169,10 +178,7 @@ func LookupByGoName(name string) (*ModelInfo, bool) {
 	globalRegistry.mu.RLock()
 	defer globalRegistry.mu.RUnlock()
 	info, ok := globalRegistry.byGoName[lowerGoName(name)]
-	if ok {
-		return info, true
-	}
-	return nil, false
+	return info, ok
 }
 
 // RegisteredTypes returns a slice containing ModelInfo for all registered

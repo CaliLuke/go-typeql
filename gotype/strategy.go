@@ -1,4 +1,3 @@
-// Package gotype defines query generation strategies for different TypeDB model kinds.
 package gotype
 
 import (
@@ -67,7 +66,9 @@ func appendIIDFetch(query, varName string) (string, error) {
 
 // --- Entity Strategy ---
 
-type entityStrategy struct{}
+type entityStrategy struct{ commonStrategy }
+
+type commonStrategy struct{}
 
 func (s *entityStrategy) BuildInsertQuery(info *ModelInfo, instance any, varName string) (string, error) {
 	query, err := s.buildInsertOrPut(info, instance, varName, "insert")
@@ -151,21 +152,24 @@ func (s *entityStrategy) BuildMatchByKey(info *ModelInfo, instance any, varName 
 	return compileNode(match)
 }
 
-func (s *entityStrategy) BuildMatchByIID(iid string, varName string) (string, error) {
+func (s *commonStrategy) BuildMatchByIID(iid string, varName string) (string, error) {
+	if err := validateIID(iid); err != nil {
+		return "", err
+	}
 	match := ast.Match(
 		ast.IidPattern{Variable: "$" + varName, IID: iid},
 	)
 	return compileNode(match)
 }
 
-func (s *entityStrategy) BuildMatchAll(info *ModelInfo, varName string) (string, error) {
+func (s *commonStrategy) BuildMatchAll(info *ModelInfo, varName string) (string, error) {
 	match := ast.Match(
 		ast.Entity("$"+varName, info.TypeName),
 	)
 	return compileNode(match)
 }
 
-func (s *entityStrategy) BuildFetchAll(info *ModelInfo, varName string) (string, error) {
+func (s *commonStrategy) BuildFetchAll(info *ModelInfo, varName string) (string, error) {
 	return buildFetchAll(info, varName)
 }
 
@@ -182,20 +186,12 @@ func buildFetchAll(info *ModelInfo, varName string) (string, error) {
 func compileFetchAll(info *ModelInfo, varName string) (string, error) {
 	items := []ast.FetchItem{ast.FetchFunc("_iid", "iid", "$"+varName)}
 	for _, fi := range info.Fields {
-		if fi.IsSlice {
-			items = append(items, ast.FetchAttributeList{
-				Key:      fi.Tag.Name,
-				Var:      "$" + varName,
-				AttrName: fi.Tag.Name,
-			})
-		} else {
-			items = append(items, ast.FetchAttr(fi.Tag.Name, "$"+varName, fi.Tag.Name))
-		}
+		items = appendFetchField(items, fi, varName)
 	}
 	return compileNode(ast.Fetch(items...))
 }
 
-func (s *entityStrategy) BuildMatchAllStrict(info *ModelInfo, varName string) (string, error) {
+func (s *commonStrategy) BuildMatchAllStrict(info *ModelInfo, varName string) (string, error) {
 	match := ast.Match(
 		ast.RawPattern{Content: fmt.Sprintf("$%s isa! $t", varName)},
 		ast.SubTypePattern{Variable: "$t", ParentType: info.TypeName},
@@ -203,7 +199,7 @@ func (s *entityStrategy) BuildMatchAllStrict(info *ModelInfo, varName string) (s
 	return compileNode(match)
 }
 
-func (s *entityStrategy) BuildFetchAllWithType(info *ModelInfo, varName string) (string, error) {
+func (s *commonStrategy) BuildFetchAllWithType(info *ModelInfo, varName string) (string, error) {
 	return buildFetchAllWithType(info, varName)
 }
 
@@ -214,7 +210,7 @@ func (s *entityStrategy) BuildFetchWithRoles(info *ModelInfo, varName string) (s
 
 // --- Relation Strategy ---
 
-type relationStrategy struct{}
+type relationStrategy struct{ commonStrategy }
 
 func (s *relationStrategy) BuildInsertQuery(info *ModelInfo, instance any, varName string) (string, error) {
 	query, err := s.buildInsertOrPut(info, instance, varName, "insert")
@@ -248,6 +244,9 @@ func (s *relationStrategy) buildInsertOrPut(info *ModelInfo, instance any, varNa
 		playerIID := getIIDFromValueInfo(playerVal, playerInfo)
 
 		if playerIID != "" {
+			if err := validateIID(playerIID); err != nil {
+				return fmt.Errorf("relation %s: role %q: %w", info.TypeName, role.RoleName, err)
+			}
 			matchPatterns = append(matchPatterns, ast.Entity("$"+roleVar, playerInfo.TypeName, ast.Iid(playerIID)))
 		} else {
 			patterns, err := playerKeyMatchPatterns(playerInfo, playerVal, roleVar)
@@ -325,47 +324,10 @@ func (s *relationStrategy) buildInsertOrPut(info *ModelInfo, instance any, varNa
 func (s *relationStrategy) BuildMatchByKey(info *ModelInfo, instance any, varName string) (string, error) {
 	v := reflectValue(instance)
 	iid := getIIDFromValueInfo(v, info)
-	var match ast.MatchClause
 	if iid != "" {
-		match = ast.Match(
-			ast.IidPattern{Variable: "$" + varName, IID: iid},
-		)
-	} else {
-		match = ast.Match(
-			ast.Entity("$"+varName, info.TypeName),
-		)
+		return s.BuildMatchByIID(iid, varName)
 	}
-	return compileNode(match)
-}
-
-func (s *relationStrategy) BuildMatchByIID(iid string, varName string) (string, error) {
-	match := ast.Match(
-		ast.IidPattern{Variable: "$" + varName, IID: iid},
-	)
-	return compileNode(match)
-}
-
-func (s *relationStrategy) BuildMatchAll(info *ModelInfo, varName string) (string, error) {
-	match := ast.Match(
-		ast.Entity("$"+varName, info.TypeName),
-	)
-	return compileNode(match)
-}
-
-func (s *relationStrategy) BuildFetchAll(info *ModelInfo, varName string) (string, error) {
-	return buildFetchAll(info, varName)
-}
-
-func (s *relationStrategy) BuildMatchAllStrict(info *ModelInfo, varName string) (string, error) {
-	match := ast.Match(
-		ast.RawPattern{Content: fmt.Sprintf("$%s isa! $t", varName)},
-		ast.SubTypePattern{Variable: "$t", ParentType: info.TypeName},
-	)
-	return compileNode(match)
-}
-
-func (s *relationStrategy) BuildFetchAllWithType(info *ModelInfo, varName string) (string, error) {
-	return buildFetchAllWithType(info, varName)
+	return s.BuildMatchAll(info, varName)
 }
 
 // buildFetchAllWithType compiles a fetch for every owned attribute plus

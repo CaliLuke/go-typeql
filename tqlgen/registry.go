@@ -4,6 +4,8 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -102,7 +104,7 @@ type KVSliceCtx struct {
 	Values []string
 }
 
-// RoleCtx describes a single role in a relation: its name and which entity types can fill it.
+// RoleCtx describes a single role in a relation: its name and which types can fill it.
 type RoleCtx struct {
 	RoleName    string
 	PlayerTypes []string
@@ -148,81 +150,38 @@ func BuildRegistryData(schema *ParsedSchema, cfg RegistryConfig) *RegistryData {
 
 	data := &RegistryData{
 		PackageName:    cfg.PackageName,
+		SchemaVersion:  cfg.SchemaVersion,
 		TypedConstants: cfg.TypedConstants,
 		JSONSchema:     cfg.JSONSchema,
 	}
 
-	// Schema version
-	if cfg.SchemaVersion != "" {
-		data.SchemaVersion = cfg.SchemaVersion
-	}
-
-	// Schema hash
-	if cfg.SchemaText != "" {
-		h := sha256.Sum256([]byte(cfg.SchemaText))
-		data.SchemaHash = fmt.Sprintf("sha256:%x", h[:8])
-	}
-
-	// Annotations from schema comments
-	if cfg.SchemaText != "" {
-		annotations := ExtractAnnotations(cfg.SchemaText)
-		data.EntityAnnotations, data.AttributeAnnotations, data.RelationAnnotations =
-			buildAnnotationCtx(annotations, schema)
-	}
-
-	// Index attributes
 	attrIndex := make(map[string]AttributeSpec, len(schema.Attributes))
 	for _, a := range schema.Attributes {
 		attrIndex[a.Name] = a
 	}
+	entityIndex := schema.entityIndex()
+	relIndex := schema.relationIndex()
+	allAttrNames := slices.Sorted(maps.Keys(attrIndex))
+	allEntities := slices.Sorted(maps.Keys(entityIndex))
+	allRelations := slices.Sorted(maps.Keys(relIndex))
 
-	// Index entities
-	entityIndex := make(map[string]EntitySpec, len(schema.Entities))
-	for _, e := range schema.Entities {
-		entityIndex[e.Name] = e
+	if cfg.SchemaText != "" {
+		h := sha256.Sum256([]byte(cfg.SchemaText))
+		data.SchemaHash = fmt.Sprintf("sha256:%x", h[:8])
+		annotations := ExtractAnnotations(cfg.SchemaText)
+		data.EntityAnnotations = buildAnnotationCtx(annotations, allEntities)
+		data.AttributeAnnotations = buildAnnotationCtx(annotations, allAttrNames)
+		data.RelationAnnotations = buildAnnotationCtx(annotations, allRelations)
 	}
-
-	allAttrNames := collectAttrNames(schema)
-	allEntities := collectEntityNames(schema)
-	relIndex, allRelations := indexRelations(schema)
 
 	fillAttributeData(data, schema, cfg, attrIndex, allAttrNames)
 	fillEntityData(data, cfg, entityIndex, allEntities)
-	fillRelationData(data, cfg, schema, entityIndex, relIndex, allRelations)
+	fillRelationData(data, cfg, schema, relIndex, allRelations)
 	if cfg.JSONSchema {
 		fillJSONSchemaData(data, cfg, schema, attrIndex, entityIndex, allEntities)
 	}
 
 	return data
-}
-
-func collectAttrNames(schema *ParsedSchema) []string {
-	names := make([]string, 0, len(schema.Attributes))
-	for _, a := range schema.Attributes {
-		names = append(names, a.Name)
-	}
-	sort.Strings(names)
-	return names
-}
-
-func collectEntityNames(schema *ParsedSchema) []string {
-	names := make([]string, 0, len(schema.Entities))
-	for _, e := range schema.Entities {
-		names = append(names, e.Name)
-	}
-	sort.Strings(names)
-	return names
-}
-
-func indexRelations(schema *ParsedSchema) (map[string]RelationSpec, []string) {
-	index := make(map[string]RelationSpec, len(schema.Relations))
-	names := make([]string, 0, len(schema.Relations))
-	for _, r := range schema.Relations {
-		index[r.Name] = r
-		names = append(names, r.Name)
-	}
-	sort.Strings(names)
-	return index, names
 }
 
 func fillAttributeData(data *RegistryData, schema *ParsedSchema, cfg RegistryConfig, attrIndex map[string]AttributeSpec, allAttrNames []string) {
@@ -262,19 +221,8 @@ func fillAttributeData(data *RegistryData, schema *ParsedSchema, cfg RegistryCon
 	}
 }
 
-func fillEntityData(data *RegistryData, cfg RegistryConfig, entityIndex map[string]EntitySpec, allEntities []string) {
+func fillEntityData(data *RegistryData, cfg RegistryConfig, entityIndex map[string]*EntitySpec, allEntities []string) {
 	data.AllEntityTypes = allEntities
-
-	for _, name := range allEntities {
-		e := entityIndex[name]
-		if cfg.SkipAbstract && e.Abstract {
-			continue
-		}
-		data.EntityConstants = append(data.EntityConstants, TypeConstCtx{
-			Name:  toRegistryConst(cfg.TypePrefix, name, cfg.UseAcronyms),
-			Value: name,
-		})
-	}
 
 	for _, name := range allEntities {
 		e := entityIndex[name]
@@ -283,14 +231,14 @@ func fillEntityData(data *RegistryData, cfg RegistryConfig, entityIndex map[stri
 		}
 		if e.Abstract {
 			data.EntityAbstract = append(data.EntityAbstract, name)
+			if cfg.SkipAbstract {
+				continue
+			}
 		}
-	}
-
-	for _, name := range allEntities {
-		e := entityIndex[name]
-		if cfg.SkipAbstract && e.Abstract {
-			continue
-		}
+		data.EntityConstants = append(data.EntityConstants, TypeConstCtx{
+			Name:  toRegistryConst(cfg.TypePrefix, name, cfg.UseAcronyms),
+			Value: name,
+		})
 		var keys []string
 		attrs := make([]string, 0, len(e.Owns))
 		for _, o := range e.Owns {
@@ -308,8 +256,16 @@ func fillEntityData(data *RegistryData, cfg RegistryConfig, entityIndex map[stri
 	}
 }
 
-func fillRelationData(data *RegistryData, cfg RegistryConfig, schema *ParsedSchema, entityIndex map[string]EntitySpec, relIndex map[string]RelationSpec, allRelations []string) {
+func fillRelationData(data *RegistryData, cfg RegistryConfig, schema *ParsedSchema, relIndex map[string]*RelationSpec, allRelations []string) {
 	data.AllRelationTypes = allRelations
+	parents := make(map[string]string)
+	rolePlayers := make(map[roleLookupKey][]string)
+	for player := range schema.players {
+		parents[player.name] = player.parent
+	}
+	for key, player := range schema.roleBindings(cfg.SkipAbstract) {
+		rolePlayers[key] = append(rolePlayers[key], player)
+	}
 
 	for _, name := range allRelations {
 		r := relIndex[name]
@@ -325,26 +281,15 @@ func fillRelationData(data *RegistryData, cfg RegistryConfig, schema *ParsedSche
 		if r.Parent != "" {
 			data.RelationParents = append(data.RelationParents, KVCtx{name, r.Parent})
 		}
-	}
-
-	// Role → player types from entity plays clauses. Used only for the
-	// RelationSchema assembly below.
-	rolePlayers := make(map[string][]string)
-	for _, e := range schema.Entities {
-		for _, p := range e.Plays {
-			key := p.Relation + ":" + p.Role
-			rolePlayers[key] = append(rolePlayers[key], e.Name)
-		}
-	}
-
-	for _, name := range allRelations {
-		r := relIndex[name]
 		if len(r.Relates) > 0 {
 			var roles []RoleCtx
 			for _, rel := range r.Relates {
-				players := rolePlayers[name+":"+rel.Role]
+				var players []string
+				for key := range roleLineage(relIndex, name, rel) {
+					players = append(players, rolePlayers[key]...)
+				}
 				sort.Strings(players)
-				players = filterMostSpecific(players, entityIndex)
+				players = filterMostSpecific(slices.Compact(players), parents)
 				roles = append(roles, RoleCtx{RoleName: rel.Role, PlayerTypes: players, Card: rel.Card})
 			}
 			data.RelationSchema = append(data.RelationSchema, RelSchemaCtx{Name: name, Roles: roles})
@@ -360,7 +305,7 @@ func fillRelationData(data *RegistryData, cfg RegistryConfig, schema *ParsedSche
 	}
 }
 
-func fillJSONSchemaData(data *RegistryData, cfg RegistryConfig, schema *ParsedSchema, attrIndex map[string]AttributeSpec, entityIndex map[string]EntitySpec, allEntities []string) {
+func fillJSONSchemaData(data *RegistryData, cfg RegistryConfig, schema *ParsedSchema, attrIndex map[string]AttributeSpec, entityIndex map[string]*EntitySpec, allEntities []string) {
 	// Struct-valued attributes and struct fields map to "object"; scalar
 	// value types go through typeDBToJSONSchemaType.
 	structNames := make(map[string]bool, len(schema.Structs))
@@ -387,7 +332,7 @@ func fillJSONSchemaData(data *RegistryData, cfg RegistryConfig, schema *ParsedSc
 				continue
 			}
 			props = append(props, JSONSchemaPropCtx{Name: o.Attribute, JSONType: jsonType(attr.ValueType)})
-			if o.Key || o.Unique {
+			if isRequiredOwns(o) {
 				required = append(required, o.Attribute)
 			}
 		}
@@ -425,32 +370,15 @@ func fillJSONSchemaData(data *RegistryData, cfg RegistryConfig, schema *ParsedSc
 }
 
 // filterMostSpecific removes ancestor types when a descendant is also present.
-func filterMostSpecific(types []string, entities map[string]EntitySpec) []string {
+func filterMostSpecific(types []string, parents map[string]string) []string {
 	if len(types) <= 1 {
 		return types
 	}
-	// Build set of all types
-	typeSet := make(map[string]bool, len(types))
-	for _, t := range types {
-		typeSet[t] = true
-	}
-	// Collect all ancestors of each type
+	// Each ancestor chain only needs one traversal, even with shared parents.
 	ancestors := make(map[string]bool)
 	for _, t := range types {
-		e, ok := entities[t]
-		if !ok {
-			continue
-		}
-		parent := e.Parent
-		for parent != "" {
-			if typeSet[parent] {
-				ancestors[parent] = true
-			}
-			pe, ok := entities[parent]
-			if !ok {
-				break
-			}
-			parent = pe.Parent
+		for parent := parents[t]; parent != "" && !ancestors[parent]; parent = parents[parent] {
+			ancestors[parent] = true
 		}
 	}
 	// Filter out ancestors
@@ -486,49 +414,20 @@ func toRegistryConst(prefix, name string, useAcronyms bool) string {
 	return b.String()
 }
 
-// buildAnnotationCtx converts ExtractAnnotations output into typed context slices.
-func buildAnnotationCtx(annotations map[string]map[string]string, schema *ParsedSchema) (entities, attributes, relations []KVMapCtx) {
-	entitySet := make(map[string]bool)
-	for _, e := range schema.Entities {
-		entitySet[e.Name] = true
-	}
-	attrSet := make(map[string]bool)
-	for _, a := range schema.Attributes {
-		attrSet[a.Name] = true
-	}
-	relSet := make(map[string]bool)
-	for _, r := range schema.Relations {
-		relSet[r.Name] = true
-	}
-
-	// Sort annotation keys for deterministic output
-	sortedNames := make([]string, 0, len(annotations))
-	for name := range annotations {
-		sortedNames = append(sortedNames, name)
-	}
-	sort.Strings(sortedNames)
-
-	for _, name := range sortedNames {
-		annots := annotations[name]
-		var kvs []KVCtx
-		sortedKeys := make([]string, 0, len(annots))
-		for k := range annots {
-			sortedKeys = append(sortedKeys, k)
+func buildAnnotationCtx(annotations map[string]map[string]string, names []string) []KVMapCtx {
+	var entries []KVMapCtx
+	for _, name := range names {
+		annots, ok := annotations[name]
+		if !ok {
+			continue
 		}
-		sort.Strings(sortedKeys)
-		for _, k := range sortedKeys {
-			kvs = append(kvs, KVCtx{k, annots[k]})
+		entry := KVMapCtx{Key: name}
+		for _, key := range slices.Sorted(maps.Keys(annots)) {
+			entry.Values = append(entry.Values, KVCtx{key, annots[key]})
 		}
-		entry := KVMapCtx{Key: name, Values: kvs}
-		if entitySet[name] {
-			entities = append(entities, entry)
-		} else if attrSet[name] {
-			attributes = append(attributes, entry)
-		} else if relSet[name] {
-			relations = append(relations, entry)
-		}
+		entries = append(entries, entry)
 	}
-	return
+	return entries
 }
 
 // typeDBToJSONSchemaType maps TypeDB value types to JSON Schema types. It
@@ -656,11 +555,8 @@ func goKVMapSlice(kvs []KVCtx) string {
 // cardMin parses a cardinality string and returns the minimum cardinality as an int.
 // Examples: "1" → 1, "1.." → 1, "0..1" → 0, "0.." → 0, "" → 0.
 func cardMin(card string) int {
-	if card == "" {
-		return 0
-	}
-	parts := strings.SplitN(card, "..", 2)
-	n, err := strconv.Atoi(parts[0])
+	minimum, _, _ := strings.Cut(card, "..")
+	n, err := strconv.Atoi(minimum)
 	if err != nil {
 		return 0
 	}
@@ -670,7 +566,6 @@ func cardMin(card string) int {
 var registryFuncMap = template.FuncMap{
 	"goStrSlice":   goStrSlice,
 	"goKVMapSlice": goKVMapSlice,
-	"title":        ToPascalCaseAcronyms,
 	"cardMin":      cardMin,
 	"quote":        strconv.Quote,
 }
@@ -684,7 +579,7 @@ package {{.PackageName}}
 {{- if .SchemaVersion}}
 
 // SchemaVersion is the user-provided schema version string.
-const SchemaVersion = "{{.SchemaVersion}}"
+const SchemaVersion = {{quote .SchemaVersion}}
 {{- end}}
 {{- if .SchemaHash}}
 
@@ -820,7 +715,7 @@ var AttributeRange = map[string]string{
 
 // --- Relation Schema ---
 
-// RoleInfo describes a role in a relation: its name and which entity types can fill it.
+// RoleInfo describes a role in a relation: its name and which types can fill it.
 type RoleInfo struct {
 	RoleName    string
 	PlayerTypes []string

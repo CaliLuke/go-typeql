@@ -37,18 +37,14 @@ type NewRelation struct {
 
 func TestIntegration_Migration_AddAttribute(t *testing.T) {
 	// Start with Person schema, then migrate to MigratedPerson (adds nickname).
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-		_ = gotype.Register[Company]()
-		_ = gotype.Register[Employment]()
-	})
+	db := setupTestDBDefault(t)
 	ctx := context.Background()
 
 	// Re-register with the new model.
 	gotype.ClearRegistry()
-	_ = gotype.Register[MigratedPerson]()
-	_ = gotype.Register[Company]()
-	_ = gotype.Register[Employment]()
+	gotype.MustRegister[MigratedPerson]()
+	gotype.MustRegister[Company]()
+	gotype.MustRegister[Employment]()
 
 	diff, err := gotype.Migrate(ctx, db)
 	if err != nil {
@@ -67,14 +63,12 @@ func TestIntegration_Migration_AddAttribute(t *testing.T) {
 }
 
 func TestIntegration_Migration_AddEntityType(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Person])
 	ctx := context.Background()
 
 	gotype.ClearRegistry()
-	_ = gotype.Register[Person]()
-	_ = gotype.Register[NewEntity]()
+	gotype.MustRegister[Person]()
+	gotype.MustRegister[NewEntity]()
 
 	diff, err := gotype.Migrate(ctx, db)
 	if err != nil {
@@ -92,16 +86,13 @@ func TestIntegration_Migration_AddEntityType(t *testing.T) {
 }
 
 func TestIntegration_Migration_AddRelationType(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-		_ = gotype.Register[NewEntity]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Person], gotype.Register[NewEntity])
 	ctx := context.Background()
 
 	gotype.ClearRegistry()
-	_ = gotype.Register[Person]()
-	_ = gotype.Register[NewEntity]()
-	_ = gotype.Register[NewRelation]()
+	gotype.MustRegister[Person]()
+	gotype.MustRegister[NewEntity]()
+	gotype.MustRegister[NewRelation]()
 
 	diff, err := gotype.Migrate(ctx, db)
 	if err != nil {
@@ -115,13 +106,11 @@ func TestIntegration_Migration_AddRelationType(t *testing.T) {
 func TestIntegration_Migration_AddOwns(t *testing.T) {
 	// Start with Person, then add an owns clause by re-registering
 	// a version with an extra field.
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Person])
 	ctx := context.Background()
 
 	gotype.ClearRegistry()
-	_ = gotype.Register[MigratedPerson]()
+	gotype.MustRegister[MigratedPerson]()
 
 	diff, err := gotype.Migrate(ctx, db)
 	if err != nil {
@@ -146,18 +135,14 @@ func TestIntegration_Migration_AddOwns(t *testing.T) {
 }
 
 func TestIntegration_Migration_NoOp(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-		_ = gotype.Register[Company]()
-		_ = gotype.Register[Employment]()
-	})
+	db := setupTestDBDefault(t)
 	ctx := context.Background()
 
 	// Re-register the exact same types.
 	gotype.ClearRegistry()
-	_ = gotype.Register[Person]()
-	_ = gotype.Register[Company]()
-	_ = gotype.Register[Employment]()
+	gotype.MustRegister[Person]()
+	gotype.MustRegister[Company]()
+	gotype.MustRegister[Employment]()
 
 	diff, err := gotype.Migrate(ctx, db)
 	if err != nil {
@@ -189,7 +174,7 @@ func TestIntegration_MigrateFromEmpty(t *testing.T) {
 	}
 
 	gotype.ClearRegistry()
-	_ = gotype.Register[Person]()
+	gotype.MustRegister[Person]()
 
 	conn := &driverAdapter{drv: drv}
 	db := gotype.NewDatabase(conn, dbName)

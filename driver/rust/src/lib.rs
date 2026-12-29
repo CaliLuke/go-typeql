@@ -69,7 +69,7 @@ enum QueryStreamResult {
 /// serde_json::Value tree.
 struct RowConcept<'a> {
     concept: &'a Concept,
-    register_handle: bool,
+    handle: Option<&'a str>,
 }
 
 impl Serialize for RowConcept<'_> {
@@ -82,12 +82,12 @@ impl Serialize for RowConcept<'_> {
         }
         if let Some(iid) = self.concept.try_get_iid() {
             let mut map =
-                serializer.serialize_map(Some(if self.register_handle { 4 } else { 3 }))?;
+                serializer.serialize_map(Some(if self.handle.is_some() { 4 } else { 3 }))?;
             map.serialize_entry("_kind", concept_category_name(self.concept))?;
             map.serialize_entry("_type", self.concept.get_label())?;
             map.serialize_entry("_iid", &iid.to_string())?;
-            if self.register_handle {
-                map.serialize_entry("_concept_handle", &register_concept(self.concept))?;
+            if let Some(handle) = self.handle {
+                map.serialize_entry("_concept_handle", handle)?;
             }
             return map.end();
         }
@@ -291,13 +291,6 @@ fn registry_lock() -> MutexGuard<'static, HashMap<String, Concept>> {
         .get_or_init(|| Mutex::new(HashMap::new()))
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-fn register_concept(concept: &Concept) -> String {
-    let id = NEXT_CONCEPT_HANDLE.fetch_add(1, Ordering::Relaxed);
-    let handle = format!("concept-{}", id);
-    registry_lock().insert(handle.clone(), concept.clone());
-    handle
 }
 
 fn get_registered_concept(handle: &str) -> Result<Concept, String> {
@@ -1041,12 +1034,12 @@ pub unsafe extern "C" fn typedb_query_options_drop(opts: *mut QueryOptions) {
 // Transaction
 // ---------------------------------------------------------------------------
 
-fn to_transaction_type(t: i32) -> TransactionType {
+fn to_transaction_type(t: i32) -> Result<TransactionType, String> {
     match t {
-        0 => TransactionType::Read,
-        1 => TransactionType::Write,
-        2 => TransactionType::Schema,
-        _ => TransactionType::Read,
+        0 => Ok(TransactionType::Read),
+        1 => Ok(TransactionType::Write),
+        2 => Ok(TransactionType::Schema),
+        _ => Err(format!("invalid transaction type: {t}")),
     }
 }
 
@@ -1073,7 +1066,7 @@ pub extern "C" fn typedb_transaction_open(
         );
 
         let d = deref(driver, "driver")?;
-        let tt = to_transaction_type(transaction_type);
+        let tt = to_transaction_type(transaction_type)?;
         let opts = if options.is_null() {
             TransactionOptions::new()
         } else {
@@ -1142,7 +1135,7 @@ pub extern "C" fn typedb_transaction_query(
             query_text,
             options,
             None,
-            register_concepts,
+            Registration::Immediate(register_concepts),
             out_len,
         )
     })
@@ -1168,10 +1161,81 @@ pub extern "C" fn typedb_transaction_query_with_rows(
             query_text,
             options,
             Some(rows),
-            register_concepts,
+            Registration::Immediate(register_concepts),
             out_len,
         )
     })
+}
+
+type PendingConcepts = Vec<(String, Concept)>;
+
+// A cancelled fetch can contain arbitrary document keys. Only the native
+// serializer knows which handles it allocated. Keep them private until Go
+// accepts the decoded rows.
+enum Registration<'a> {
+    Immediate(bool),
+    Pending(&'a mut PendingConcepts),
+}
+
+/// Execute a query and stage any requested concept handles for delivery.
+///
+/// # Safety
+/// All pointers must follow typedb_ffi.h. A non-null pending pointer must
+/// point to writable storage for one opaque pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn typedb_query_staged(
+    txn: *mut Transaction,
+    query: *const c_char,
+    options: *const QueryOptions,
+    rows_json: *const c_char,
+    pending: *mut *mut c_void,
+    out_len: *mut usize,
+    err_out: *mut *mut c_char,
+) -> *mut u8 {
+    ffi_call(err_out, null_mut, || {
+        let mut handles = Vec::new();
+        let registration = if pending.is_null() {
+            Registration::Immediate(false)
+        } else {
+            unsafe { *pending = null_mut() };
+            Registration::Pending(&mut handles)
+        };
+        let (event, rows) = if rows_json.is_null() {
+            ("typedb_transaction_query", None)
+        } else {
+            (
+                "typedb_transaction_query_with_rows",
+                Some(parse_given_rows(c_str(rows_json)?)?),
+            )
+        };
+        let bytes = run_logged_query(
+            event,
+            txn,
+            c_str(query)?,
+            options,
+            rows,
+            registration,
+            out_len,
+        )?;
+        if !handles.is_empty() {
+            unsafe { *pending = Box::into_raw(Box::new(handles)).cast() };
+        }
+        Ok(bytes)
+    })
+}
+
+/// # Safety
+/// pending must be null or an unconsumed pointer from typedb_query_staged.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn typedb_finish_concepts(pending: *mut c_void, accept: bool) {
+    ffi_call_unit(|| {
+        if !pending.is_null() {
+            let handles = unsafe { Box::from_raw(pending.cast::<PendingConcepts>()) };
+            if accept {
+                registry_lock().extend(*handles);
+            }
+        }
+    });
 }
 
 /// Start a query and return a pull-based result stream.
@@ -1190,12 +1254,10 @@ pub unsafe extern "C" fn typedb_transaction_query_stream_open(
     ffi_call(err_out, null_mut, || {
         let query_text = c_str(query)?;
         let answer = execute_query(txn, query_text, options, None)?;
-        Ok(Box::into_raw(Box::new(QueryResultStream {
-            answer,
-            register_concepts,
-            finished: false,
-            pending: None,
-        })) as *mut c_void)
+        Ok(
+            Box::into_raw(Box::new(QueryResultStream::new(answer, register_concepts)))
+                as *mut c_void,
+        )
     })
 }
 
@@ -1252,7 +1314,7 @@ fn run_logged_query(
     query: &str,
     options: *const QueryOptions,
     rows: Option<GivenRows>,
-    register_concepts: bool,
+    registration: Registration,
     out_len: *mut usize,
 ) -> Result<*mut u8, String> {
     let start = Instant::now();
@@ -1271,7 +1333,7 @@ fn run_logged_query(
     );
 
     let result = execute_query(txn, query, options, rows)
-        .and_then(|answer| collect_answer_to_msgpack(answer, register_concepts));
+        .and_then(|answer| collect_answer_to_msgpack(answer, registration));
     match &result {
         Ok(bytes) => rust_debug_log_timed!(
             &format!("ffi.{}.exit", event),
@@ -1423,38 +1485,45 @@ fn vec_to_raw(bytes: Vec<u8>, out_len: *mut usize) -> *mut u8 {
     ptr
 }
 
-/// Helper: collect query answer into msgpack bytes.
 fn collect_answer_to_msgpack(
     answer: QueryAnswer,
-    register_concepts: bool,
+    registration: Registration,
 ) -> Result<Vec<u8>, String> {
-    let mut bytes = msgpack_array_buffer();
-    let mut row_count = 0u32;
-
-    match answer {
-        QueryAnswer::Ok(_) => return Ok(vec![]),
-        QueryAnswer::ConceptDocumentStream(_, stream) => {
-            for doc_result in stream {
-                append_document_msgpack(&mut bytes, doc_result.map_err(|e| e.to_string())?)?;
-                row_count = increment_row_count(row_count)?;
-            }
+    let (bytes, _, _) = match registration {
+        Registration::Immediate(enabled) => {
+            QueryResultStream::new(answer, enabled).next_chunk(usize::MAX)?
         }
-        QueryAnswer::ConceptRowStream(_, stream) => {
-            for row_result in stream {
-                append_concept_row_msgpack(
-                    &mut bytes,
-                    row_result.map_err(|e| e.to_string())?,
-                    register_concepts,
-                )?;
-                row_count = increment_row_count(row_count)?;
-            }
+        Registration::Pending(handles) => {
+            QueryResultStream::new(answer, true).encode_chunk(usize::MAX, Some(handles))?
         }
-    }
-    finish_msgpack_array(bytes, row_count)
+    };
+    Ok(bytes)
 }
 
 impl QueryResultStream {
+    fn new(answer: QueryAnswer, register_concepts: bool) -> Self {
+        Self {
+            answer,
+            register_concepts,
+            finished: false,
+            pending: None,
+        }
+    }
+
     fn next_chunk(&mut self, max_rows: usize) -> Result<(Vec<u8>, usize, bool), String> {
+        let mut handles = self.register_concepts.then(Vec::new);
+        let chunk = self.encode_chunk(max_rows, handles.as_mut())?;
+        if let Some(handles) = handles.filter(|items| !items.is_empty()) {
+            registry_lock().extend(handles);
+        }
+        Ok(chunk)
+    }
+
+    fn encode_chunk(
+        &mut self,
+        max_rows: usize,
+        mut handles: Option<&mut PendingConcepts>,
+    ) -> Result<(Vec<u8>, usize, bool), String> {
         if max_rows == 0 {
             return Err("query stream chunk size must be greater than zero".to_string());
         }
@@ -1464,16 +1533,22 @@ impl QueryResultStream {
 
         let mut bytes = msgpack_array_buffer();
         let mut row_count = 0u32;
-        let chunk_limit = u32::try_from(max_rows).unwrap_or(u32::MAX);
-        while row_count < chunk_limit {
+        while (row_count as usize) < max_rows {
             let Some(result) = self.take_next_result()? else {
                 break;
             };
-            append_query_stream_result(&mut bytes, result, self.register_concepts)?;
             row_count = increment_row_count(row_count)?;
+            match result {
+                QueryStreamResult::Document(document) => {
+                    append_document_msgpack(&mut bytes, document)?
+                }
+                QueryStreamResult::Row(row) => {
+                    append_concept_row_msgpack(&mut bytes, row, handles.as_deref_mut())?
+                }
+            }
         }
 
-        if !self.finished && row_count == chunk_limit {
+        if !self.finished {
             self.pending = self.next_result()?;
         }
 
@@ -1510,17 +1585,6 @@ impl QueryResultStream {
     }
 }
 
-fn append_query_stream_result(
-    bytes: &mut Vec<u8>,
-    result: QueryStreamResult,
-    register_concepts: bool,
-) -> Result<(), String> {
-    match result {
-        QueryStreamResult::Document(document) => append_document_msgpack(bytes, document),
-        QueryStreamResult::Row(row) => append_concept_row_msgpack(bytes, row, register_concepts),
-    }
-}
-
 fn increment_row_count(row_count: u32) -> Result<u32, String> {
     row_count
         .checked_add(1)
@@ -1533,28 +1597,40 @@ fn append_document_msgpack(bytes: &mut Vec<u8>, document: ConceptDocument) -> Re
 
 fn append_concept_row_msgpack(
     bytes: &mut Vec<u8>,
-    row: ConceptRow,
-    register_concepts: bool,
+    mut row: ConceptRow,
+    mut handles: Option<&mut Vec<(String, Concept)>>,
 ) -> Result<(), String> {
+    let values = std::mem::take(&mut row.row);
     let col_names = row.get_column_names();
-    if col_names.len() != row.row.len() {
+    if col_names.len() != values.len() {
         return Err(format!(
             "query row has {} columns but {} values",
             col_names.len(),
-            row.row.len()
+            values.len()
         ));
     }
     append_msgpack_map_header(bytes, col_names.len())?;
-    for (name, concept) in col_names.iter().zip(&row.row) {
+    for (name, concept) in col_names.iter().zip(values) {
         append_msgpack_row(bytes, name)?;
         match concept {
-            Some(concept) => append_msgpack_row(
-                bytes,
-                &RowConcept {
-                    concept,
-                    register_handle: register_concepts,
-                },
-            )?,
+            Some(concept) => {
+                let handle = if handles.is_some() && concept.try_get_iid().is_some() {
+                    let id = NEXT_CONCEPT_HANDLE.fetch_add(1, Ordering::Relaxed);
+                    Some(format!("concept-{id}"))
+                } else {
+                    None
+                };
+                append_msgpack_row(
+                    bytes,
+                    &RowConcept {
+                        concept: &concept,
+                        handle: handle.as_deref(),
+                    },
+                )?;
+                if let (Some(handles), Some(handle)) = (&mut handles, handle) {
+                    handles.push((handle, concept));
+                }
+            }
             None => append_msgpack_row(bytes, &Option::<()>::None)?,
         }
     }
@@ -1589,6 +1665,34 @@ fn finish_msgpack_array(mut bytes: Vec<u8>, row_count: u32) -> Result<Vec<u8>, S
     Ok(bytes)
 }
 
+// The caller chooses whether the operation borrows or consumes the handle.
+fn logged_transaction_call(
+    operation: &str,
+    txn: *const Transaction,
+    err_out: *mut *mut c_char,
+    run: impl FnOnce() -> Result<(), String>,
+) {
+    ffi_call(
+        err_out,
+        || (),
+        || {
+            let start = Instant::now();
+            rust_debug_log!(&format!("ffi.typedb_transaction_{operation}.enter"), vec![]);
+            let result = if txn.is_null() { Ok(()) } else { run() };
+            rust_debug_log_timed!(
+                &format!("ffi.typedb_transaction_{operation}.exit"),
+                start,
+                match &result {
+                    Ok(()) if txn.is_null() => vec![("result", "nil_txn".to_string())],
+                    Ok(()) => vec![("result", "ok".to_string())],
+                    Err(e) => vec![("result", "error".to_string()), ("error", e.clone())],
+                }
+            );
+            result
+        },
+    )
+}
+
 /// Commit the transaction and free it.
 ///
 /// # Safety
@@ -1600,37 +1704,10 @@ pub unsafe extern "C" fn typedb_transaction_commit(
     txn: *mut Transaction,
     err_out: *mut *mut c_char,
 ) {
-    ffi_call(
-        err_out,
-        || (),
-        || {
-            let start = Instant::now();
-            rust_debug_log!("ffi.typedb_transaction_commit.enter", vec![]);
-            if txn.is_null() {
-                rust_debug_log_timed!(
-                    "ffi.typedb_transaction_commit.exit",
-                    start,
-                    vec![("result", "nil_txn".to_string())],
-                );
-                return Ok(());
-            }
-            let t = unsafe { Box::from_raw(txn) };
-            let result = t.commit().resolve().map_err(|e| e.to_string());
-            match &result {
-                Ok(()) => rust_debug_log_timed!(
-                    "ffi.typedb_transaction_commit.exit",
-                    start,
-                    vec![("result", "ok".to_string())],
-                ),
-                Err(e) => rust_debug_log_timed!(
-                    "ffi.typedb_transaction_commit.exit",
-                    start,
-                    vec![("result", "error".to_string()), ("error", e.clone())],
-                ),
-            }
-            result
-        },
-    )
+    logged_transaction_call("commit", txn, err_out, || {
+        let transaction = unsafe { Box::from_raw(txn) };
+        transaction.commit().resolve().map_err(|e| e.to_string())
+    })
 }
 
 /// Rollback the transaction.
@@ -1644,37 +1721,10 @@ pub unsafe extern "C" fn typedb_transaction_rollback(
     txn: *const Transaction,
     err_out: *mut *mut c_char,
 ) {
-    ffi_call(
-        err_out,
-        || (),
-        || {
-            let start = Instant::now();
-            rust_debug_log!("ffi.typedb_transaction_rollback.enter", vec![]);
-            if txn.is_null() {
-                rust_debug_log_timed!(
-                    "ffi.typedb_transaction_rollback.exit",
-                    start,
-                    vec![("result", "nil_txn".to_string())],
-                );
-                return Ok(());
-            }
-            let t = unsafe { &*txn };
-            let result = t.rollback().resolve().map_err(|e| e.to_string());
-            match &result {
-                Ok(()) => rust_debug_log_timed!(
-                    "ffi.typedb_transaction_rollback.exit",
-                    start,
-                    vec![("result", "ok".to_string())],
-                ),
-                Err(e) => rust_debug_log_timed!(
-                    "ffi.typedb_transaction_rollback.exit",
-                    start,
-                    vec![("result", "error".to_string()), ("error", e.clone())],
-                ),
-            }
-            result
-        },
-    )
+    logged_transaction_call("rollback", txn, err_out, || {
+        let transaction = unsafe { &*txn };
+        transaction.rollback().resolve().map_err(|e| e.to_string())
+    })
 }
 
 /// Close and free the transaction without committing.
@@ -1688,38 +1738,10 @@ pub unsafe extern "C" fn typedb_transaction_close(
     txn: *mut Transaction,
     err_out: *mut *mut c_char,
 ) {
-    ffi_call(
-        err_out,
-        || (),
-        || {
-            let start = Instant::now();
-            rust_debug_log!("ffi.typedb_transaction_close.enter", vec![]);
-            if txn.is_null() {
-                rust_debug_log_timed!(
-                    "ffi.typedb_transaction_close.exit",
-                    start,
-                    vec![("result", "nil_txn".to_string())],
-                );
-                return Ok(());
-            }
-
-            let txn = unsafe { Box::from_raw(txn) };
-            let result = txn.close().resolve().map_err(|e| e.to_string());
-            match &result {
-                Ok(()) => rust_debug_log_timed!(
-                    "ffi.typedb_transaction_close.exit",
-                    start,
-                    vec![("result", "ok".to_string())],
-                ),
-                Err(e) => rust_debug_log_timed!(
-                    "ffi.typedb_transaction_close.exit",
-                    start,
-                    vec![("result", "error".to_string()), ("error", e.clone())],
-                ),
-            }
-            result
-        },
-    )
+    logged_transaction_call("close", txn, err_out, || {
+        let transaction = unsafe { Box::from_raw(txn) };
+        transaction.close().resolve().map_err(|e| e.to_string())
+    })
 }
 
 /// Drop the transaction locally without waiting for the checked close result.
@@ -1837,15 +1859,64 @@ mod tests {
     }
 
     #[test]
-    fn registry_drop_removes_handle() {
-        // A raw Concept is not constructible here; exercise the registry map
-        // through the handle-string API with the drop entry points.
-        assert!(get_registered_concept("concept-does-not-exist").is_err());
-        let handle = CString::new("concept-does-not-exist").unwrap();
-        typedb_concept_drop(handle.as_ptr()); // unknown handle: no panic
-        typedb_concept_drop(std::ptr::null()); // null handle: no panic
+    fn concept_handles_belong_only_to_completed_buffers() {
+        let header = Arc::new(ConceptRowHeader {
+            column_names: vec!["item".to_string()],
+            query_type: QueryType::ReadQuery,
+            query_structure: None,
+        });
+        let entity = Concept::Entity(typedb_driver::concept::Entity {
+            iid: vec![1].into(),
+            type_: None,
+        });
+        let answer = |invalid_tail| {
+            let mut rows: Vec<TypeDBResult<ConceptRow>> = vec![Ok(ConceptRow::new(
+                header.clone(),
+                vec![Some(entity.clone())],
+                None,
+            ))];
+            if invalid_tail {
+                rows.push(Ok(ConceptRow::new(header.clone(), vec![], None)));
+            }
+            QueryAnswer::ConceptRowStream(header.clone(), box_stream(rows.into_iter()))
+        };
+
+        assert!(collect_answer_to_msgpack(answer(true), Registration::Immediate(true)).is_err());
+        assert!(registry_lock().is_empty());
+        let mut stream = QueryResultStream::new(answer(true), true);
+        assert!(stream.next_chunk(2).is_err());
+        assert!(registry_lock().is_empty());
+
+        for accept in [false, true] {
+            let mut staged = Vec::new();
+            collect_answer_to_msgpack(answer(false), Registration::Pending(&mut staged)).unwrap();
+            assert_eq!(staged.len(), 1);
+            let name = staged[0].0.clone();
+            assert!(get_registered_concept(&name).is_err());
+            unsafe { typedb_finish_concepts(Box::into_raw(Box::new(staged)).cast(), accept) };
+            assert_eq!(get_registered_concept(&name).is_ok(), accept);
+            typedb_concepts_drop_all();
+        }
+        let buf = collect_answer_to_msgpack(answer(false), Registration::Immediate(true)).unwrap();
+        let rows: Vec<HashMap<String, HashMap<String, String>>> =
+            rmp_serde::from_slice(&buf).unwrap();
+        let handle = &rows[0]["item"]["_concept_handle"];
+        assert_eq!(get_registered_concept(handle).unwrap(), entity);
+        let name = CString::new(handle.as_str()).unwrap();
+        typedb_concept_drop(name.as_ptr());
+        assert!(get_registered_concept(handle).is_err());
+        typedb_concept_drop(name.as_ptr());
+        typedb_concept_drop(std::ptr::null());
+        collect_answer_to_msgpack(answer(false), Registration::Immediate(true)).unwrap();
         typedb_concepts_drop_all();
         assert!(registry_lock().is_empty());
+    }
+
+    #[test]
+    fn invalid_transaction_types_cannot_open_read_transactions() {
+        assert!(to_transaction_type(-1).is_err());
+        assert!(to_transaction_type(3).is_err());
+        assert!(matches!(to_transaction_type(0), Ok(TransactionType::Read)));
     }
 
     #[test]
@@ -2030,12 +2101,7 @@ mod tests {
             rows.push(Ok(ConceptRow::new(header.clone(), vec![None], None)));
         }
         let answer = QueryAnswer::ConceptRowStream(header, box_stream(rows.into_iter()));
-        let mut stream = QueryResultStream {
-            answer,
-            register_concepts: false,
-            finished: false,
-            pending: None,
-        };
+        let mut stream = QueryResultStream::new(answer, false);
 
         let (first, first_count, first_done) = stream.next_chunk(128).unwrap();
         let first_rows: Vec<HashMap<String, serde_json::Value>> =
@@ -2064,12 +2130,7 @@ mod tests {
             rows.push(Ok(ConceptRow::new(header.clone(), vec![None], None)));
         }
         let answer = QueryAnswer::ConceptRowStream(header, box_stream(rows.into_iter()));
-        let mut stream = QueryResultStream {
-            answer,
-            register_concepts: false,
-            finished: false,
-            pending: None,
-        };
+        let mut stream = QueryResultStream::new(answer, false);
 
         let (_, row_count, done) = stream.next_chunk(128).unwrap();
         assert_eq!(row_count, 128);

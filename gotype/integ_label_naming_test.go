@@ -34,10 +34,7 @@ type GtMemberOf struct {
 }
 
 func TestIntegration_GeneratedSnakeCaseLabels(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[GtAccount]()
-		_ = gotype.Register[GtMemberOf]()
-	})
+	db := setupTestDBWith(t, gotype.Register[GtAccount], gotype.Register[GtMemberOf])
 	ctx := context.Background()
 
 	accounts := gotype.MustNewManager[GtAccount](db)
@@ -78,9 +75,7 @@ type LnContact struct {
 // which TypeQL treats as an equality between the two values, so the query
 // matched nothing.
 func TestIntegration_FiltersOnHyphenAndUnderscoreLabels(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[LnContact]()
-	})
+	db := setupTestDBWith(t, gotype.Register[LnContact])
 	ctx := context.Background()
 	contacts := gotype.MustNewManager[LnContact](db)
 	assertInsert(t, ctx, contacts, &LnContact{LnID: "c1", FirstName: "Ann", FirstSnak: "Bob"})

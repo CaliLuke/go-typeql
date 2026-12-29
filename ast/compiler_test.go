@@ -165,7 +165,7 @@ $p isa person, has name "Alice";`,
 					},
 				},
 			},
-			want: "match\n$a isa age; $a 30;",
+			want: "match\n$a isa age; $a == 30;",
 		},
 		{
 			name: "raw pattern",
@@ -553,6 +553,15 @@ func TestCompiler_EmptyClausesError(t *testing.T) {
 		{"empty delete", Delete()},
 		{"empty update", Update()},
 		{"empty put", Put()},
+		{"empty fetch", Fetch()},
+		{"empty select", Select()},
+		{"empty reduce", ReduceClause{}},
+		{"empty let variables", MatchLetClause{Assignments: []LetAssignment{{Expression: "3"}}}},
+		{"empty not", Match(NotPattern{})},
+		{"empty or", Match(Or())},
+		{"empty or branch", Match(Or([]Pattern{Entity("$p", "person")}, nil))},
+		{"relation without a type, roles or constraints", Match(Relation("$r", "", nil))},
+		{"relation statement without players", Insert(RelationStmt("employment"))},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -802,18 +811,6 @@ func TestCompiler_TypelessRelation(t *testing.T) {
 			want: "match\n$r, links ($a), links ($b);",
 		},
 		{
-			name: "typeless relation without role players",
-			node: MatchClause{
-				Patterns: []Pattern{
-					RelationPattern{
-						Variable: "$r",
-						TypeName: "",
-					},
-				},
-			},
-			want: "match\n$r;",
-		},
-		{
 			name: "typed relation with role players",
 			node: MatchClause{
 				Patterns: []Pattern{
@@ -935,7 +932,7 @@ func TestCompiler_TypelessRelation(t *testing.T) {
 					},
 				},
 			},
-			want: "match\nisa task-depends-on, links ($a), links ($b);",
+			want: "match\n$_ isa task-depends-on, links ($a), links ($b);",
 		},
 		{
 			name: "relation with mixed links and regular roles",
@@ -983,7 +980,7 @@ func TestCompiler_TypelessRelation(t *testing.T) {
 					},
 				},
 			},
-			want: "match\niid 0xabc;",
+			want: "match\n$_, iid 0xabc;",
 		},
 	}
 

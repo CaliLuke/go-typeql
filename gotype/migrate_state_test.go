@@ -240,3 +240,13 @@ func TestEscapeTQL(t *testing.T) {
 		}
 	}
 }
+
+func TestMigrationStateRejectsMalformedCount(t *testing.T) {
+	for _, row := range []map[string]any{{"other": 1}, {"count": 0.5}, {"count": uint64(1) << 63}, {"count": -1}} {
+		tx := &mockTx{responses: [][]map[string]any{{row}}}
+		ms := NewMigrationState(NewDatabase(&mockConn{txs: []*mockTx{tx}}, "test"))
+		if _, err := ms.IsApplied(t.Context(), "abc"); err == nil {
+			t.Errorf("accepted invalid count %v", row)
+		}
+	}
+}

@@ -151,3 +151,37 @@ func TestForEachFallbackAndErrors(t *testing.T) {
 		}
 	})
 }
+
+func TestUpdateWithStopsCallbacksAfterCancellation(t *testing.T) {
+	registerTestTypes(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	tx := &rowMockTx{mockTx: &mockTx{responses: [][]map[string]any{{
+		{"_iid": "0x01", "name": "Alice"}, {"_iid": "0x02", "name": "Bob"},
+	}}}}
+	mgr := NewDatabase(&eachConn{tx: tx}, "test").MustManager[testPerson]()
+	calls := 0
+	_, err := mgr.Query().UpdateWith(ctx, func(*testPerson) {
+		calls++
+		cancel()
+	})
+	if !errors.Is(err, context.Canceled) || calls != 1 || tx.eachCalls != 1 || len(tx.queries) != 1 || tx.committed || !tx.closed {
+		t.Fatalf("err=%v calls=%d streams=%d tx=%+v", err, calls, tx.eachCalls, tx.mockTx)
+	}
+}
+
+func TestBoundReadRejectsResultsAfterCancellation(t *testing.T) {
+	registerTestTypes(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	tx := &cancelMutationTx{mockTx: &mockTx{}, cancel: cancel}
+	scope, err := NewDatabase(&eachConn{tx: tx}, "test").Begin(ReadTransaction)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer scope.Close()
+	_, err = scope.MustManager[testPerson]().Query().Count(ctx)
+	if !errors.Is(err, context.Canceled) || tx.closed {
+		t.Fatalf("err=%v closed=%t", err, tx.closed)
+	}
+}

@@ -10,9 +10,7 @@ import (
 )
 
 func setupTypeTestDB(t *testing.T) *gotype.Database {
-	return setupTestDBWith(t, func() {
-		_ = gotype.Register[TypeTest]()
-	})
+	return setupTestDBWith(t, gotype.Register[TypeTest])
 }
 
 func TestIntegration_TypeRoundTrip_String(t *testing.T) {

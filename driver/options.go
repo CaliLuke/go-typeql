@@ -41,26 +41,27 @@ func (o *TransactionOptions) Close() {
 
 // QueryOptions provides configuration for fine-tuning query execution behavior.
 type QueryOptions struct {
-	ptr            unsafe.Pointer
-	conceptHandles bool
+	includeInstanceTypes *bool
+	prefetchSize         *int64
+	conceptHandles       bool
 }
 
 // NewQueryOptions creates a new set of query options with default values.
 func NewQueryOptions() *QueryOptions {
-	return &QueryOptions{ptr: C.typedb_query_options_new()}
+	return &QueryOptions{}
 }
 
 // SetIncludeInstanceTypes specifies whether the server should include type information
 // for each concept returned in the query results.
 func (o *QueryOptions) SetIncludeInstanceTypes(include bool) *QueryOptions {
-	C.typedb_query_options_set_include_instance_types(o.ptr, C.bool(include))
+	o.includeInstanceTypes = &include
 	return o
 }
 
 // SetPrefetchSize specifies the number of additional result rows to prefetch from the server.
 // Increasing this can improve performance for large result sets.
 func (o *QueryOptions) SetPrefetchSize(size int64) *QueryOptions {
-	C.typedb_query_options_set_prefetch_size(o.ptr, C.longlong(size))
+	o.prefetchSize = &size
 	return o
 }
 
@@ -78,10 +79,23 @@ func (o *QueryOptions) SetConceptHandles(enable bool) *QueryOptions {
 	return o
 }
 
-// Close releases the resources associated with the QueryOptions object.
-func (o *QueryOptions) Close() {
-	if o.ptr != nil {
-		C.typedb_query_options_drop(o.ptr)
-		o.ptr = nil
+// native creates options owned by one query. Each setter replaces its field,
+// so a copy of QueryOptions keeps its values after the caller changes them.
+func (o *QueryOptions) native() unsafe.Pointer {
+	if o == nil || (o.includeInstanceTypes == nil && o.prefetchSize == nil) {
+		return nil
 	}
+	ptr := C.typedb_query_options_new()
+	if o.includeInstanceTypes != nil {
+		C.typedb_query_options_set_include_instance_types(ptr, C.bool(*o.includeInstanceTypes))
+	}
+	if o.prefetchSize != nil {
+		C.typedb_query_options_set_prefetch_size(ptr, C.longlong(*o.prefetchSize))
+	}
+	return ptr
+}
+
+// Close resets query options. Each query releases its own native resources.
+func (o *QueryOptions) Close() {
+	*o = QueryOptions{}
 }

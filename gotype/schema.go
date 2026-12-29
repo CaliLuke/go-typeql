@@ -1,4 +1,3 @@
-// Package gotype provides utilities for generating TypeQL schema definitions from Go models.
 package gotype
 
 import (

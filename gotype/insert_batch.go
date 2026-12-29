@@ -18,7 +18,7 @@ type batchInsertTx interface {
 
 const insertBatchSize = 32
 
-func (m *Manager[T]) insertManyBatched(ctx context.Context, tx Tx, instances []*T, pendingIIDs []string) (bool, error) {
+func (m *Manager[T]) writeBatched(ctx context.Context, tx Tx, keyword string, instances []*T, pendingIIDs []string) (bool, error) {
 	batchTx, ok := tx.(batchInsertTx)
 	if !ok || len(instances) < 2 || m.info.Kind != ModelKindEntity || len(m.info.KeyFields) != 1 || m.info.KeyFields[0].ValueType != "string" {
 		return false, nil
@@ -27,12 +27,12 @@ func (m *Manager[T]) insertManyBatched(ctx context.Context, tx Tx, instances []*
 	if !supported {
 		return false, nil
 	}
-	values, seen, supported, err := m.prepareBatchValues(instances, keyIndex)
+	values, seen, supported, err := m.prepareBatchValues(instances, keyIndex, keyword)
 	if !supported || err != nil {
 		return supported, err
 	}
-	query, variables := buildBatchInsertQuery(m.info, keyIndex)
-	return true, m.executeBatchRows(ctx, batchTx, query, variables, values, seen, pendingIIDs, "insert_many")
+	query, variables := buildBatchWriteQuery(m.info, keyIndex, keyword)
+	return true, m.executeBatchRows(ctx, batchTx, query, variables, values, seen, pendingIIDs, keyword+"_many")
 }
 
 func (m *Manager[T]) batchKeyIndex() (int, bool) {
@@ -48,23 +48,17 @@ func (m *Manager[T]) batchKeyIndex() (int, bool) {
 	return keyIndex, keyIndex >= 0
 }
 
-func (m *Manager[T]) prepareBatchValues(instances []*T, keyIndex int) ([][]given.Value, map[string]int, bool, error) {
+func (m *Manager[T]) prepareBatchValues(instances []*T, keyIndex int, keyword string) ([][]given.Value, map[string]int, bool, error) {
 	// Check the complete input before sending a query. An unsupported optional
 	// value falls back for the entire call, preserving one atomic transaction.
 	valuesByInstance := make([][]given.Value, len(instances))
 	seen := make(map[string]int, len(instances))
 	for i, inst := range instances {
-		if inst == nil {
-			return nil, nil, true, fmt.Errorf("insert_many %s[%d]: instance must not be nil", m.info.TypeName, i)
-		}
-		if err := m.validateKeyAttributes("insert", inst); err != nil {
-			return nil, nil, true, fmt.Errorf("insert_many %s[%d]: %w", m.info.TypeName, i, err)
-		}
 		v := reflectValue(inst)
 		values := make([]given.Value, len(m.info.Fields))
 		for j, fi := range m.info.Fields {
 			raw := extractSingleFieldValue(v, fi)
-			if raw == nil && optionalBatchField(fi, j, keyIndex) {
+			if raw == nil && optionalBatchField(fi, j, keyIndex, keyword) {
 				// Insert omits a nil optional field; the batch query skips it
 				// through the optional variable and its try block.
 				values[j] = given.Value{Type: "empty"}
@@ -78,6 +72,10 @@ func (m *Manager[T]) prepareBatchValues(instances []*T, keyIndex int) ([][]given
 		}
 		key := values[keyIndex].Value.(string)
 		if previous, duplicate := seen[key]; duplicate {
+			// Repeated puts must run in input order.
+			if keyword == "put" {
+				return nil, nil, false, nil
+			}
 			return nil, nil, true, fmt.Errorf("insert_many %s[%d]: duplicate key %q (also at index %d)", m.info.TypeName, i, key, previous)
 		}
 		seen[key] = i
@@ -123,45 +121,9 @@ func (m *Manager[T]) mapBatchIIDs(results []map[string]any, seen map[string]int,
 	return nil
 }
 
-// buildBatchInsertQuery builds the typed-row insert. Pointer fields are
+// buildBatchWriteQuery builds a typed-row insert or put. For insert, pointer fields are
 // optional variables whose attribute is inserted in a try block, so a row
 // with an empty value inserts the entity without that attribute, like Insert.
-func buildBatchInsertQuery(info *ModelInfo, keyIndex int) (string, []string) {
-	variables := make([]string, len(info.Fields))
-	var b strings.Builder
-	b.WriteString("given ")
-	for i, fi := range info.Fields {
-		if i > 0 {
-			b.WriteString(", ")
-		}
-		variables[i] = fmt.Sprintf("v%d", i)
-		fmt.Fprintf(&b, "$%s: %s", variables[i], fi.ValueType)
-		if optionalBatchField(fi, i, keyIndex) {
-			b.WriteByte('?')
-		}
-	}
-	fmt.Fprintf(&b, ";\ninsert $e isa %s", info.TypeName)
-	for i, fi := range info.Fields {
-		if !optionalBatchField(fi, i, keyIndex) {
-			fmt.Fprintf(&b, ", has %s == $%s", fi.Tag.Name, variables[i])
-		}
-	}
-	b.WriteByte(';')
-	for i, fi := range info.Fields {
-		if optionalBatchField(fi, i, keyIndex) {
-			fmt.Fprintf(&b, "\ntry { $e has %s == $%s; };", fi.Tag.Name, variables[i])
-		}
-	}
-	fmt.Fprintf(&b, "\nfetch {"+`"_iid": iid($e), "_key": $%s`+"};", variables[keyIndex])
-	return b.String(), variables
-}
-
-// optionalBatchField reports whether a batch insert treats field i as
-// optional. The key is never optional.
-func optionalBatchField(fi FieldInfo, i, keyIndex int) bool {
-	return fi.IsPointer && i != keyIndex
-}
-
 func buildBatchWriteQuery(info *ModelInfo, keyIndex int, keyword string) (string, []string) {
 	variables := make([]string, len(info.Fields))
 	var b strings.Builder
@@ -172,13 +134,30 @@ func buildBatchWriteQuery(info *ModelInfo, keyIndex int, keyword string) (string
 		}
 		variables[i] = fmt.Sprintf("v%d", i)
 		fmt.Fprintf(&b, "$%s: %s", variables[i], fi.ValueType)
+		if optionalBatchField(fi, i, keyIndex, keyword) {
+			b.WriteByte('?')
+		}
 	}
 	fmt.Fprintf(&b, ";\n%s $e isa %s", keyword, info.TypeName)
 	for i, fi := range info.Fields {
-		fmt.Fprintf(&b, ", has %s == $%s", fi.Tag.Name, variables[i])
+		if !optionalBatchField(fi, i, keyIndex, keyword) {
+			fmt.Fprintf(&b, ", has %s == $%s", fi.Tag.Name, variables[i])
+		}
 	}
-	fmt.Fprintf(&b, ";\nfetch {"+`"_iid": iid($e), "_key": $%s`+"};", variables[keyIndex])
+	b.WriteByte(';')
+	for i, fi := range info.Fields {
+		if optionalBatchField(fi, i, keyIndex, keyword) {
+			fmt.Fprintf(&b, "\ntry { $e has %s == $%s; };", fi.Tag.Name, variables[i])
+		}
+	}
+	fmt.Fprintf(&b, "\nfetch {"+`"_iid": iid($e), "_key": $%s`+"};", variables[keyIndex])
 	return b.String(), variables
+}
+
+// optionalBatchField reports whether a batch insert treats field i as
+// optional. The key is never optional.
+func optionalBatchField(fi FieldInfo, i, keyIndex int, keyword string) bool {
+	return keyword == "insert" && fi.IsPointer && i != keyIndex
 }
 
 func batchValue(fi FieldInfo, value any) (given.Value, bool) {

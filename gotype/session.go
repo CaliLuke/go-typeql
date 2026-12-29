@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log"
 	"runtime"
-	"sync"
 	"sync/atomic"
 
 	"github.com/CaliLuke/go-typeql/v3/given"
@@ -181,17 +180,17 @@ func (db *Database) Transaction(txType TransactionType) (Tx, error) {
 // TransactionContext opens a new transaction of the specified type and lets
 // context-aware Conn implementations honor cancellation while acquiring it.
 func (db *Database) TransactionContext(ctx context.Context, txType TransactionType) (Tx, error) {
+	return openTransaction(ctx, db.conn, db.dbName, int(txType))
+}
+
+func openTransaction(ctx context.Context, conn Conn, name string, mode int) (Tx, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("open transaction: context cancelled: %w", err)
 	}
-	return db.openTransaction(ctx, txType)
-}
-
-func (db *Database) openTransaction(ctx context.Context, txType TransactionType) (Tx, error) {
-	if connWithContext, ok := db.conn.(contextTransactionConn); ok {
-		return connWithContext.TransactionContext(ctx, db.dbName, int(txType))
+	if contextual, ok := conn.(contextTransactionConn); ok {
+		return contextual.TransactionContext(ctx, name, mode)
 	}
-	return db.conn.Transaction(db.dbName, int(txType))
+	return conn.Transaction(name, mode)
 }
 
 // ExecuteWrite executes a query in a new write transaction and commits it.
@@ -204,23 +203,7 @@ func (db *Database) openTransaction(ctx context.Context, txType TransactionType)
 // the background once the driver call returns. Other Tx implementations may
 // block in Close until their query call completes.
 func (db *Database) ExecuteWrite(ctx context.Context, query string) ([]map[string]any, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, fmt.Errorf("write: context cancelled: %w", err)
-	}
-	tx, err := db.openTransaction(ctx, WriteTransaction)
-	if err != nil {
-		return nil, fmt.Errorf("open write transaction: %w", err)
-	}
-	defer tx.Close()
-
-	results, err := tx.QueryWithContext(ctx, query)
-	if err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("commit: %w", err)
-	}
-	return results, nil
+	return db.execute(ctx, WriteTransaction, "write", query)
 }
 
 // ExecuteRead executes a query in a new read transaction.
@@ -229,15 +212,28 @@ func (db *Database) ExecuteWrite(ctx context.Context, query string) ([]map[strin
 // see ExecuteWrite for how the deferred transaction close behaves after
 // cancellation.
 func (db *Database) ExecuteRead(ctx context.Context, query string) ([]map[string]any, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, fmt.Errorf("read: context cancelled: %w", err)
-	}
-	tx, err := db.openTransaction(ctx, ReadTransaction)
+	return db.execute(ctx, ReadTransaction, "read", query)
+}
+
+func (db *Database) execute(ctx context.Context, mode TransactionType, op, query string) ([]map[string]any, error) {
+	tx, err := db.TransactionContext(ctx, mode)
 	if err != nil {
-		return nil, fmt.Errorf("open read transaction: %w", err)
+		return nil, fmt.Errorf("open %s transaction: %w", op, err)
 	}
 	defer tx.Close()
-	return tx.QueryWithContext(ctx, query)
+	results, err := tx.QueryWithContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if mode != ReadTransaction {
+		if err := tx.Commit(); err != nil {
+			return nil, fmt.Errorf("commit: %w", err)
+		}
+	}
+	return results, nil
 }
 
 // TransactionContext provides a scoped transaction that can be explicitly managed
@@ -245,9 +241,7 @@ func (db *Database) ExecuteRead(ctx context.Context, query string) ([]map[string
 type TransactionContext struct {
 	db     *Database
 	tx     Tx
-	txType TransactionType
 	closed atomic.Bool
-	done   sync.Once
 }
 
 // Begin starts a new TransactionContext.
@@ -261,11 +255,11 @@ func (db *Database) Begin(txType TransactionType) (*TransactionContext, error) {
 // The caller must call Close() when done. A finalizer will log a warning
 // if the transaction is garbage-collected without being closed.
 func (db *Database) BeginContext(ctx context.Context, txType TransactionType) (*TransactionContext, error) {
-	tx, err := db.openTransaction(ctx, txType)
+	tx, err := db.TransactionContext(ctx, txType)
 	if err != nil {
 		return nil, fmt.Errorf("begin transaction: %w", err)
 	}
-	tc := &TransactionContext{db: db, tx: tx, txType: txType}
+	tc := &TransactionContext{db: db, tx: tx}
 	activeTransactionContexts.Add(1)
 	runtime.SetFinalizer(tc, (*TransactionContext).handleLeak)
 	return tc, nil
@@ -301,10 +295,9 @@ func (tc *TransactionContext) Tx() Tx {
 }
 
 func (tc *TransactionContext) markDone() {
-	tc.done.Do(func() {
-		tc.closed.Store(true)
+	if tc.closed.CompareAndSwap(false, true) {
 		activeTransactionContexts.Add(-1)
-	})
+	}
 }
 
 func (tc *TransactionContext) handleLeak() {
@@ -324,18 +317,6 @@ func (tc *TransactionContext) handleLeak() {
 // committing; see ExecuteWrite for how the deferred transaction close behaves
 // after cancellation.
 func (db *Database) ExecuteSchema(ctx context.Context, query string) error {
-	if err := ctx.Err(); err != nil {
-		return fmt.Errorf("schema: context cancelled: %w", err)
-	}
-	tx, err := db.openTransaction(ctx, SchemaTransaction)
-	if err != nil {
-		return fmt.Errorf("open schema transaction: %w", err)
-	}
-	defer tx.Close()
-
-	_, err = tx.QueryWithContext(ctx, query)
-	if err != nil {
-		return err
-	}
-	return tx.Commit()
+	_, err := db.execute(ctx, SchemaTransaction, "schema", query)
+	return err
 }

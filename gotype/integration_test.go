@@ -262,9 +262,9 @@ func TestIntegration_OptionalAttributes(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestIntegration_SchemaGeneration(t *testing.T) {
-	_ = gotype.Register[Person]()
-	_ = gotype.Register[Company]()
-	_ = gotype.Register[Employment]()
+	gotype.MustRegister[Person]()
+	gotype.MustRegister[Company]()
+	gotype.MustRegister[Employment]()
 
 	schema := gotype.GenerateSchema()
 	if schema == "" {

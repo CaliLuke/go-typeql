@@ -6,41 +6,7 @@
 import "github.com/CaliLuke/go-typeql/v3/gotype"
 ```
 
-Package gotype provides high\-level TypeDB data mapping and CRUD operations.
-
-Package gotype provides reflection\-based TypeDB data mapping.
-
-Package gotype defines various error types for ORM operations and schema management.
-
-Package gotype provides utilities for formatting Go values into TypeQL syntax.
-
-Package gotype provides mechanisms for hydrating Go structs from TypeDB results.
-
-Package gotype provides automated schema migration capabilities.
-
-Package gotype defines discrete migration operations.
-
-Package gotype handles the persistence and tracking of schema migrations.
-
-Package gotype provides reflection\-based mapping between Go types and TypeDB models.
-
-Package gotype provides a fluent query builder for TypeDB.
-
-Package gotype provides a central registry for TypeDB model metadata.
-
-Package gotype provides reflection\-based TypeDB data mapping.
-
-Package gotype provides utilities for generating TypeQL schema definitions from Go models.
-
-Package gotype provides a sequential, file\-based migration runner for TypeDB.
-
-Package gotype provides state tracking for sequential migrations.
-
 Package gotype provides a high\-level, struct\-tag based ORM layer for TypeDB. It maps Go structs to TypeDB entities and relations, providing generic CRUD operations and automatic query generation.
-
-Package gotype defines query generation strategies for different TypeDB model kinds.
-
-Package gotype provides parsing and representation of 'typedb' struct tags.
 
 ## Index
 
@@ -485,7 +451,7 @@ var TypeQLReservedWords = map[string]bool{
 ```
 
 <a name="ActiveTransactionContexts"></a>
-## func [ActiveTransactionContexts](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L109>)
+## func [ActiveTransactionContexts](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L108>)
 
 ```go
 func ActiveTransactionContexts() int64
@@ -494,7 +460,7 @@ func ActiveTransactionContexts() int64
 ActiveTransactionContexts returns the number of TransactionContexts that have been opened and not yet closed, committed, rolled back, or leaked.
 
 <a name="ClearRegistry"></a>
-## func [ClearRegistry](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L245>)
+## func [ClearRegistry](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L251>)
 
 ```go
 func ClearRegistry()
@@ -503,7 +469,7 @@ func ClearRegistry()
 ClearRegistry resets the global registry, removing all registered models. This is primarily used for testing purposes.
 
 <a name="EnsureDatabase"></a>
-## func [EnsureDatabase](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L121>)
+## func [EnsureDatabase](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L120>)
 
 ```go
 func EnsureDatabase(ctx context.Context, conn Conn, name string) (bool, error)
@@ -512,7 +478,7 @@ func EnsureDatabase(ctx context.Context, conn Conn, name string) (bool, error)
 EnsureDatabase checks whether a database exists and creates it if not. Returns true if the database was newly created, false if it already existed.
 
 <a name="FormatValue"></a>
-## func [FormatValue](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/format.go#L20>)
+## func [FormatValue](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/format.go#L19>)
 
 ```go
 func FormatValue(value any) string
@@ -523,7 +489,7 @@ FormatValue converts a Go value into its TypeQL literal string representation. I
 This function delegates to ast.FormatGoValue for the actual formatting logic.
 
 <a name="FromDict"></a>
-## func [FromDict](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L450>)
+## func [FromDict](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L448>)
 
 ```go
 func FromDict[T any](data map[string]any) (*T, error)
@@ -532,7 +498,7 @@ func FromDict[T any](data map[string]any) (*T, error)
 FromDict creates a new model instance from a map\[string\]any. Keys are TypeDB attribute names. This is the inverse of ToDict.
 
 <a name="GenerateSchema"></a>
-## func [GenerateSchema](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/schema.go#L12>)
+## func [GenerateSchema](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/schema.go#L11>)
 
 ```go
 func GenerateSchema() string
@@ -541,7 +507,7 @@ func GenerateSchema() string
 GenerateSchema produces a complete TypeQL \`define\` query string for all models currently registered in the global registry.
 
 <a name="GenerateSchemaFor"></a>
-## func [GenerateSchemaFor](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/schema.go#L51>)
+## func [GenerateSchemaFor](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/schema.go#L50>)
 
 ```go
 func GenerateSchemaFor(info *ModelInfo) string
@@ -550,7 +516,7 @@ func GenerateSchemaFor(info *ModelInfo) string
 GenerateSchemaFor produces a TypeQL \`define\` query string specifically for the provided ModelInfo, including its required attribute declarations.
 
 <a name="HashStatements"></a>
-## func [HashStatements](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L166>)
+## func [HashStatements](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L169>)
 
 ```go
 func HashStatements(stmts []string) string
@@ -559,7 +525,7 @@ func HashStatements(stmts []string) string
 HashStatements generates a SHA\-256 hash for a slice of migration statements to uniquely identify a set of schema changes.
 
 <a name="Hydrate"></a>
-## func [Hydrate](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/hydrate.go#L20>)
+## func [Hydrate](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/hydrate.go#L19>)
 
 ```go
 func Hydrate(target any, data map[string]any) error
@@ -577,7 +543,7 @@ func HydrateAny(data map[string]any) (any, error)
 HydrateAny creates and hydrates an instance of the concrete type identified by the "\_type" field in data. This enables true polymorphic hydration where the returned value's concrete type matches the TypeDB type label. Returns the hydrated instance as any \(actual type is a pointer to the concrete struct\).
 
 <a name="HydrateNew"></a>
-## func [HydrateNew](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/hydrate.go#L122>)
+## func [HydrateNew](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/hydrate.go#L123>)
 
 ```go
 func HydrateNew[T any](data map[string]any) (*T, error)
@@ -586,7 +552,7 @@ func HydrateNew[T any](data map[string]any) (*T, error)
 HydrateNew is a convenience function that creates a new instance of type T, hydrates it with the provided data, and returns a pointer to it.
 
 <a name="IntrospectSchemaFromString"></a>
-## func [IntrospectSchemaFromString](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L188>)
+## func [IntrospectSchemaFromString](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L187>)
 
 ```go
 func IntrospectSchemaFromString(schemaStr string) (*tqlgen.ParsedSchema, error)
@@ -604,7 +570,7 @@ func IsReservedWord(name string) bool
 IsReservedWord returns true if the given name is a TypeQL reserved keyword. The check is case\-sensitive, like the TypeDB server: "match" is reserved, and "Match" is not.
 
 <a name="LeakedTransactionContexts"></a>
-## func [LeakedTransactionContexts](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L115>)
+## func [LeakedTransactionContexts](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L114>)
 
 ```go
 func LeakedTransactionContexts() int64
@@ -613,7 +579,7 @@ func LeakedTransactionContexts() int64
 LeakedTransactionContexts returns the number of TransactionContexts observed by the finalizer without an explicit Close, Commit, or Rollback.
 
 <a name="MigrateFromEmpty"></a>
-## func [MigrateFromEmpty](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L574>)
+## func [MigrateFromEmpty](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L573>)
 
 ```go
 func MigrateFromEmpty(ctx context.Context, db *Database) error
@@ -622,7 +588,7 @@ func MigrateFromEmpty(ctx context.Context, db *Database) error
 MigrateFromEmpty applies the complete schema defined by registered Go models to an empty database.
 
 <a name="MigrationChecksum"></a>
-## func [MigrationChecksum](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate_state.go#L133>)
+## func [MigrationChecksum](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate_state.go#L132>)
 
 ```go
 func MigrationChecksum(m SequentialMigration) string
@@ -635,7 +601,7 @@ Each statement is length\-prefixed and the Up/Down groups are framed with their 
 Compatibility: go\-typeql v1.12.x and earlier concatenated statements with no delimiter. Checksums recorded by those versions are still accepted during verification \(see legacyMigrationChecksum\), but new records are always written in the delimited format returned here.
 
 <a name="MustRegister"></a>
-## func [MustRegister](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L142>)
+## func [MustRegister](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L151>)
 
 ```go
 func MustRegister[T any]()
@@ -644,7 +610,7 @@ func MustRegister[T any]()
 MustRegister is a helper that calls Register and panics if an error occurs. It is intended for use during application initialization.
 
 <a name="Register"></a>
-## func [Register](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L30>)
+## func [Register](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L29>)
 
 ```go
 func Register[T any]() error
@@ -653,7 +619,7 @@ func Register[T any]() error
 Register adds a Go struct type to the global registry as a TypeDB model. The type T must embed either BaseEntity or BaseRelation.
 
 <a name="RollbackSequentialMigration"></a>
-## func [RollbackSequentialMigration](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L574>)
+## func [RollbackSequentialMigration](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L573>)
 
 ```go
 func RollbackSequentialMigration(ctx context.Context, db *Database, migrations []SequentialMigration, steps int) ([]string, error)
@@ -664,7 +630,7 @@ RollbackSequentialMigration rolls back the last N applied migrations in reverse 
 Atomicity mirrors RunSequentialMigrations: migrations created with TQLMigration execute their Down statements and the record deletion in one transaction, so a rollback can never complete without also clearing the migration's applied status. Migrations with a custom Down function run Down first and delete the record afterwards in a separate transaction; if the process dies in between, the record still shows the migration as applied even though Down has run.
 
 <a name="RunSequentialMigrations"></a>
-## func [RunSequentialMigrations](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L391>)
+## func [RunSequentialMigrations](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L390>)
 
 ```go
 func RunSequentialMigrations(ctx context.Context, db *Database, migrations []SequentialMigration, opts ...SeqMigrationOption) ([]string, error)
@@ -677,7 +643,7 @@ Atomicity: migrations created with TQLMigration \(Statements set\) execute all o
 Migrations with a custom Up function manage their own transactions, so the same guarantee is impossible: Up runs first and the tracking record is inserted afterwards in its own write transaction. If the process dies between the two, the migration re\-runs on the next invocation. Custom migrations should therefore be idempotent — use put or key\-guarded insert statements rather than bare inserts.
 
 <a name="StampSequentialMigrations"></a>
-## func [StampSequentialMigrations](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L467>)
+## func [StampSequentialMigrations](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L466>)
 
 ```go
 func StampSequentialMigrations(ctx context.Context, db *Database, migrations []SequentialMigration, opts ...SeqMigrationOption) ([]string, error)
@@ -690,7 +656,7 @@ This is useful when a database's schema was applied in bulk \(e.g., via ExecuteS
 Supports WithSeqDryRun \(report without stamping\), WithSeqTarget \(stamp up to a named migration\), and WithSeqLogger \(progress callback\).
 
 <a name="ToDict"></a>
-## func [ToDict](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L406>)
+## func [ToDict](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L405>)
 
 ```go
 func ToDict[T any](instance *T) (map[string]any, error)
@@ -699,7 +665,7 @@ func ToDict[T any](instance *T) (map[string]any, error)
 ToDict converts a registered model instance to a map\[string\]any using TypeDB attribute names as keys. Includes "\_iid" if set.
 
 <a name="ToInsertQuery"></a>
-## func [ToInsertQuery](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L455>)
+## func [ToInsertQuery](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L453>)
 
 ```go
 func ToInsertQuery[T any](instance *T) (string, error)
@@ -708,7 +674,7 @@ func ToInsertQuery[T any](instance *T) (string, error)
 ToInsertQuery generates a TypeQL insert query string for the given instance.
 
 <a name="ToMatchQuery"></a>
-## func [ToMatchQuery](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L464>)
+## func [ToMatchQuery](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L462>)
 
 ```go
 func ToMatchQuery[T any](instance *T) (string, error)
@@ -726,7 +692,7 @@ func ValidateIdentifier(name, context string) error
 ValidateIdentifier checks that a name is a valid TypeQL identifier. Valid identifiers start with a letter or underscore and continue with letters, digits, hyphens, or underscores. Returns nil if valid, or an error describing the problem.
 
 <a name="AddAttribute"></a>
-## type [AddAttribute](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L19-L22>)
+## type [AddAttribute](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L18-L21>)
 
 AddAttribute represents the creation of a new attribute type in the schema.
 
@@ -738,7 +704,7 @@ type AddAttribute struct {
 ```
 
 <a name="AddAttribute.IsDestructive"></a>
-### func \(AddAttribute\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L28>)
+### func \(AddAttribute\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L27>)
 
 ```go
 func (op AddAttribute) IsDestructive() bool
@@ -747,7 +713,7 @@ func (op AddAttribute) IsDestructive() bool
 
 
 <a name="AddAttribute.IsReversible"></a>
-### func \(AddAttribute\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L27>)
+### func \(AddAttribute\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L26>)
 
 ```go
 func (op AddAttribute) IsReversible() bool
@@ -756,7 +722,7 @@ func (op AddAttribute) IsReversible() bool
 
 
 <a name="AddAttribute.RollbackTypeQL"></a>
-### func \(AddAttribute\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L29>)
+### func \(AddAttribute\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L28>)
 
 ```go
 func (op AddAttribute) RollbackTypeQL() string
@@ -765,7 +731,7 @@ func (op AddAttribute) RollbackTypeQL() string
 
 
 <a name="AddAttribute.ToTypeQL"></a>
-### func \(AddAttribute\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L24>)
+### func \(AddAttribute\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L23>)
 
 ```go
 func (op AddAttribute) ToTypeQL() string
@@ -774,7 +740,7 @@ func (op AddAttribute) ToTypeQL() string
 
 
 <a name="AddEntity"></a>
-## type [AddEntity](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L34-L39>)
+## type [AddEntity](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L33-L38>)
 
 AddEntity represents the creation of a new entity type in the schema.
 
@@ -788,7 +754,7 @@ type AddEntity struct {
 ```
 
 <a name="AddEntity.IsDestructive"></a>
-### func \(AddEntity\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L57>)
+### func \(AddEntity\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L56>)
 
 ```go
 func (op AddEntity) IsDestructive() bool
@@ -797,7 +763,7 @@ func (op AddEntity) IsDestructive() bool
 
 
 <a name="AddEntity.IsReversible"></a>
-### func \(AddEntity\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L56>)
+### func \(AddEntity\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L55>)
 
 ```go
 func (op AddEntity) IsReversible() bool
@@ -806,7 +772,7 @@ func (op AddEntity) IsReversible() bool
 
 
 <a name="AddEntity.RollbackTypeQL"></a>
-### func \(AddEntity\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L58>)
+### func \(AddEntity\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L57>)
 
 ```go
 func (op AddEntity) RollbackTypeQL() string
@@ -815,7 +781,7 @@ func (op AddEntity) RollbackTypeQL() string
 
 
 <a name="AddEntity.ToTypeQL"></a>
-### func \(AddEntity\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L41>)
+### func \(AddEntity\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L40>)
 
 ```go
 func (op AddEntity) ToTypeQL() string
@@ -824,7 +790,7 @@ func (op AddEntity) ToTypeQL() string
 
 
 <a name="AddOwnership"></a>
-## type [AddOwnership](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L88-L92>)
+## type [AddOwnership](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L87-L91>)
 
 AddOwnership represents the assignment of an attribute ownership to a type.
 
@@ -837,7 +803,7 @@ type AddOwnership struct {
 ```
 
 <a name="AddOwnership.IsDestructive"></a>
-### func \(AddOwnership\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L102>)
+### func \(AddOwnership\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L101>)
 
 ```go
 func (op AddOwnership) IsDestructive() bool
@@ -846,7 +812,7 @@ func (op AddOwnership) IsDestructive() bool
 
 
 <a name="AddOwnership.IsReversible"></a>
-### func \(AddOwnership\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L101>)
+### func \(AddOwnership\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L100>)
 
 ```go
 func (op AddOwnership) IsReversible() bool
@@ -855,7 +821,7 @@ func (op AddOwnership) IsReversible() bool
 
 
 <a name="AddOwnership.RollbackTypeQL"></a>
-### func \(AddOwnership\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L103>)
+### func \(AddOwnership\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L102>)
 
 ```go
 func (op AddOwnership) RollbackTypeQL() string
@@ -864,7 +830,7 @@ func (op AddOwnership) RollbackTypeQL() string
 
 
 <a name="AddOwnership.ToTypeQL"></a>
-### func \(AddOwnership\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L94>)
+### func \(AddOwnership\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L93>)
 
 ```go
 func (op AddOwnership) ToTypeQL() string
@@ -873,7 +839,7 @@ func (op AddOwnership) ToTypeQL() string
 
 
 <a name="AddRelation"></a>
-## type [AddRelation](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L61-L66>)
+## type [AddRelation](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L60-L65>)
 
 AddRelation represents the creation of a new relation type in the schema.
 
@@ -887,7 +853,7 @@ type AddRelation struct {
 ```
 
 <a name="AddRelation.IsDestructive"></a>
-### func \(AddRelation\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L84>)
+### func \(AddRelation\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L83>)
 
 ```go
 func (op AddRelation) IsDestructive() bool
@@ -896,7 +862,7 @@ func (op AddRelation) IsDestructive() bool
 
 
 <a name="AddRelation.IsReversible"></a>
-### func \(AddRelation\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L83>)
+### func \(AddRelation\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L82>)
 
 ```go
 func (op AddRelation) IsReversible() bool
@@ -905,7 +871,7 @@ func (op AddRelation) IsReversible() bool
 
 
 <a name="AddRelation.RollbackTypeQL"></a>
-### func \(AddRelation\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L85>)
+### func \(AddRelation\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L84>)
 
 ```go
 func (op AddRelation) RollbackTypeQL() string
@@ -914,7 +880,7 @@ func (op AddRelation) RollbackTypeQL() string
 
 
 <a name="AddRelation.ToTypeQL"></a>
-### func \(AddRelation\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L68>)
+### func \(AddRelation\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L67>)
 
 ```go
 func (op AddRelation) ToTypeQL() string
@@ -923,7 +889,7 @@ func (op AddRelation) ToTypeQL() string
 
 
 <a name="AddRole"></a>
-## type [AddRole](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L108-L112>)
+## type [AddRole](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L107-L111>)
 
 AddRole represents the addition of a role to a relation type.
 
@@ -936,7 +902,7 @@ type AddRole struct {
 ```
 
 <a name="AddRole.IsDestructive"></a>
-### func \(AddRole\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L122>)
+### func \(AddRole\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L121>)
 
 ```go
 func (op AddRole) IsDestructive() bool
@@ -945,7 +911,7 @@ func (op AddRole) IsDestructive() bool
 
 
 <a name="AddRole.IsReversible"></a>
-### func \(AddRole\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L121>)
+### func \(AddRole\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L120>)
 
 ```go
 func (op AddRole) IsReversible() bool
@@ -954,7 +920,7 @@ func (op AddRole) IsReversible() bool
 
 
 <a name="AddRole.RollbackTypeQL"></a>
-### func \(AddRole\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L123>)
+### func \(AddRole\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L122>)
 
 ```go
 func (op AddRole) RollbackTypeQL() string
@@ -963,7 +929,7 @@ func (op AddRole) RollbackTypeQL() string
 
 
 <a name="AddRole.ToTypeQL"></a>
-### func \(AddRole\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L114>)
+### func \(AddRole\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L113>)
 
 ```go
 func (op AddRole) ToTypeQL() string
@@ -972,7 +938,7 @@ func (op AddRole) ToTypeQL() string
 
 
 <a name="AddRolePlayer"></a>
-## type [AddRolePlayer](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L188-L192>)
+## type [AddRolePlayer](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L187-L191>)
 
 AddRolePlayer represents adding a plays clause \(entity plays relation:role\).
 
@@ -985,7 +951,7 @@ type AddRolePlayer struct {
 ```
 
 <a name="AddRolePlayer.IsDestructive"></a>
-### func \(AddRolePlayer\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L198>)
+### func \(AddRolePlayer\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L197>)
 
 ```go
 func (op AddRolePlayer) IsDestructive() bool
@@ -994,7 +960,7 @@ func (op AddRolePlayer) IsDestructive() bool
 
 
 <a name="AddRolePlayer.IsReversible"></a>
-### func \(AddRolePlayer\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L197>)
+### func \(AddRolePlayer\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L196>)
 
 ```go
 func (op AddRolePlayer) IsReversible() bool
@@ -1003,7 +969,7 @@ func (op AddRolePlayer) IsReversible() bool
 
 
 <a name="AddRolePlayer.RollbackTypeQL"></a>
-### func \(AddRolePlayer\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L199>)
+### func \(AddRolePlayer\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L198>)
 
 ```go
 func (op AddRolePlayer) RollbackTypeQL() string
@@ -1012,7 +978,7 @@ func (op AddRolePlayer) RollbackTypeQL() string
 
 
 <a name="AddRolePlayer.ToTypeQL"></a>
-### func \(AddRolePlayer\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L194>)
+### func \(AddRolePlayer\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L193>)
 
 ```go
 func (op AddRolePlayer) ToTypeQL() string
@@ -1021,7 +987,7 @@ func (op AddRolePlayer) ToTypeQL() string
 
 
 <a name="AggregateQuery"></a>
-## type [AggregateQuery](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L467-L472>)
+## type [AggregateQuery](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/aggregate.go#L11-L16>)
 
 AggregateQuery runs a reduce query and returns a single numeric result.
 
@@ -1032,7 +998,7 @@ type AggregateQuery[T any] struct {
 ```
 
 <a name="AggregateQuery[T].Execute"></a>
-### func \(\*AggregateQuery\[T\]\) [Execute](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L510>)
+### func \(\*AggregateQuery\[T\]\) [Execute](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/aggregate.go#L54>)
 
 ```go
 func (aq *AggregateQuery[T]) Execute(ctx context.Context) (float64, error)
@@ -1041,14 +1007,14 @@ func (aq *AggregateQuery[T]) Execute(ctx context.Context) (float64, error)
 Execute runs the aggregate query and returns the result as float64.
 
 <a name="AggregateSpec"></a>
-## type [AggregateSpec](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L580-L583>)
+## type [AggregateSpec](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/aggregate.go#L65-L68>)
 
 AggregateSpec describes a single aggregation to compute.
 
 ```go
 type AggregateSpec struct {
     Attr string
-    Fn   string // sum, mean, min, max, std, median, variance, count
+    Fn   string // sum, mean, avg, min, max, std, median, variance, count
 }
 ```
 
@@ -1073,7 +1039,7 @@ func (f *AndFilter) Validate() error
 Validate recursively validates all child filters.
 
 <a name="AttrChange"></a>
-## type [AttrChange](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L64-L67>)
+## type [AttrChange](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L63-L66>)
 
 AttrChange describes an attribute type to be added to the schema.
 
@@ -1085,7 +1051,7 @@ type AttrChange struct {
 ```
 
 <a name="BaseEntity"></a>
-## type [BaseEntity](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/entity.go#L26-L28>)
+## type [BaseEntity](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/entity.go#L25-L27>)
 
 BaseEntity is an embeddable base type for all Go structs mapping to TypeDB entities. It provides the internal state and methods required to satisfy the Entity interface.
 
@@ -1105,7 +1071,7 @@ type BaseEntity struct {
 ```
 
 <a name="BaseEntity.GetIID"></a>
-### func \(\*BaseEntity\) [GetIID](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/entity.go#L36>)
+### func \(\*BaseEntity\) [GetIID](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/entity.go#L35>)
 
 ```go
 func (e *BaseEntity) GetIID() string
@@ -1114,7 +1080,7 @@ func (e *BaseEntity) GetIID() string
 GetIID returns the TypeDB internal instance ID.
 
 <a name="BaseEntity.SetIID"></a>
-### func \(\*BaseEntity\) [SetIID](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/entity.go#L39>)
+### func \(\*BaseEntity\) [SetIID](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/entity.go#L38>)
 
 ```go
 func (e *BaseEntity) SetIID(iid string)
@@ -1123,7 +1089,7 @@ func (e *BaseEntity) SetIID(iid string)
 SetIID sets the TypeDB internal instance ID.
 
 <a name="BaseEntity.TypeDBTypeName"></a>
-### func \(BaseEntity\) [TypeDBTypeName](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/entity.go#L33>)
+### func \(BaseEntity\) [TypeDBTypeName](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/entity.go#L32>)
 
 ```go
 func (BaseEntity) TypeDBTypeName() string
@@ -1132,7 +1098,7 @@ func (BaseEntity) TypeDBTypeName() string
 TypeDBTypeName returns the TypeDB type name for the entity.
 
 <a name="BaseRelation"></a>
-## type [BaseRelation](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/relation.go#L27-L29>)
+## type [BaseRelation](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/relation.go#L26-L28>)
 
 BaseRelation is an embeddable base type for all Go structs mapping to TypeDB relations. It provides the internal state and methods required to satisfy the Relation interface.
 
@@ -1153,7 +1119,7 @@ type BaseRelation struct {
 ```
 
 <a name="BaseRelation.GetIID"></a>
-### func \(\*BaseRelation\) [GetIID](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/relation.go#L37>)
+### func \(\*BaseRelation\) [GetIID](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/relation.go#L36>)
 
 ```go
 func (r *BaseRelation) GetIID() string
@@ -1162,7 +1128,7 @@ func (r *BaseRelation) GetIID() string
 GetIID returns the TypeDB internal instance ID.
 
 <a name="BaseRelation.SetIID"></a>
-### func \(\*BaseRelation\) [SetIID](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/relation.go#L40>)
+### func \(\*BaseRelation\) [SetIID](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/relation.go#L39>)
 
 ```go
 func (r *BaseRelation) SetIID(iid string)
@@ -1171,7 +1137,7 @@ func (r *BaseRelation) SetIID(iid string)
 SetIID sets the TypeDB internal instance ID.
 
 <a name="BaseRelation.TypeDBTypeName"></a>
-### func \(BaseRelation\) [TypeDBTypeName](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/relation.go#L34>)
+### func \(BaseRelation\) [TypeDBTypeName](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/relation.go#L33>)
 
 ```go
 func (BaseRelation) TypeDBTypeName() string
@@ -1180,7 +1146,7 @@ func (BaseRelation) TypeDBTypeName() string
 TypeDBTypeName returns the TypeDB type name for the relation.
 
 <a name="BreakingChange"></a>
-## type [BreakingChange](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L350-L354>)
+## type [BreakingChange](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L349-L353>)
 
 BreakingChange describes a change that could cause data loss or schema errors.
 
@@ -1193,7 +1159,7 @@ type BreakingChange struct {
 ```
 
 <a name="ChecksumMismatchError"></a>
-## type [ChecksumMismatchError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate_state.go#L170-L174>)
+## type [ChecksumMismatchError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate_state.go#L169-L173>)
 
 ChecksumMismatchError is returned when a migration's checksum doesn't match what was recorded when it was first applied.
 
@@ -1206,7 +1172,7 @@ type ChecksumMismatchError struct {
 ```
 
 <a name="ChecksumMismatchError.Error"></a>
-### func \(\*ChecksumMismatchError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate_state.go#L176>)
+### func \(\*ChecksumMismatchError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate_state.go#L175>)
 
 ```go
 func (e *ChecksumMismatchError) Error() string
@@ -1263,7 +1229,7 @@ func (f *ComputedFilter) Validate() error
 Validate reports construction errors: a nil expression, an unsupported operator, or a non\-scalar comparison value. Errors inside the expression are reported when the query is compiled.
 
 <a name="Conn"></a>
-## type [Conn](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L72-L89>)
+## type [Conn](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L71-L88>)
 
 Conn is the interface for a TypeDB connection.
 
@@ -1289,7 +1255,7 @@ type Conn interface {
 ```
 
 <a name="ConnPool"></a>
-## type [ConnPool](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L44-L57>)
+## type [ConnPool](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L45-L58>)
 
 ConnPool manages a pool of database connections for concurrent access.
 
@@ -1302,7 +1268,7 @@ type ConnPool struct {
 ```
 
 <a name="NewConnPool"></a>
-### func [NewConnPool](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L97>)
+### func [NewConnPool](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L98>)
 
 ```go
 func NewConnPool(config PoolConfig, factory func() (Conn, error)) (*ConnPool, error)
@@ -1311,7 +1277,7 @@ func NewConnPool(config PoolConfig, factory func() (Conn, error)) (*ConnPool, er
 NewConnPool creates a new connection pool with the given configuration and factory function. The factory function is called to create new connections when needed. If config.MinSize \> 0, the pool will be pre\-warmed with MinSize connections.
 
 <a name="ConnPool.Close"></a>
-### func \(\*ConnPool\) [Close](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L394>)
+### func \(\*ConnPool\) [Close](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L393>)
 
 ```go
 func (p *ConnPool) Close()
@@ -1320,7 +1286,7 @@ func (p *ConnPool) Close()
 Close closes all connections in the pool and prevents new connections from being acquired.
 
 <a name="ConnPool.Get"></a>
-### func \(\*ConnPool\) [Get](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L142>)
+### func \(\*ConnPool\) [Get](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L139>)
 
 ```go
 func (p *ConnPool) Get(ctx context.Context) (Conn, error)
@@ -1329,7 +1295,7 @@ func (p *ConnPool) Get(ctx context.Context) (Conn, error)
 Get acquires a connection from the pool. If no connections are available and the pool is at max capacity, it waits for one to become available. Returns ErrPoolClosed if the pool is closed, or ErrPoolTimeout if WaitTimeout is exceeded.
 
 <a name="ConnPool.Put"></a>
-### func \(\*ConnPool\) [Put](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L353>)
+### func \(\*ConnPool\) [Put](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L350>)
 
 ```go
 func (p *ConnPool) Put(conn Conn)
@@ -1338,7 +1304,7 @@ func (p *ConnPool) Put(conn Conn)
 Put returns a connection to the pool. If the connection is no longer open, it is discarded instead of being returned to the pool.
 
 <a name="ConnPool.Stats"></a>
-### func \(\*ConnPool\) [Stats](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L445>)
+### func \(\*ConnPool\) [Stats](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L444>)
 
 ```go
 func (p *ConnPool) Stats() PoolStats
@@ -1347,7 +1313,7 @@ func (p *ConnPool) Stats() PoolStats
 Stats returns current pool statistics.
 
 <a name="Database"></a>
-## type [Database](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L140-L144>)
+## type [Database](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L139-L143>)
 
 Database represents a high\-level handle to a specific TypeDB database, providing convenient methods for transaction management and query execution.
 
@@ -1358,7 +1324,7 @@ type Database struct {
 ```
 
 <a name="NewDatabase"></a>
-### func [NewDatabase](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L147>)
+### func [NewDatabase](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L146>)
 
 ```go
 func NewDatabase(conn Conn, dbName string) *Database
@@ -1367,7 +1333,7 @@ func NewDatabase(conn Conn, dbName string) *Database
 NewDatabase creates a new Database handle bound to a specific database name.
 
 <a name="NewDatabaseWithPool"></a>
-### func [NewDatabaseWithPool](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L509>)
+### func [NewDatabaseWithPool](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L508>)
 
 ```go
 func NewDatabaseWithPool(config PoolConfig, dbName string, factory func() (Conn, error)) (*Database, error)
@@ -1376,7 +1342,7 @@ func NewDatabaseWithPool(config PoolConfig, dbName string, factory func() (Conn,
 NewDatabaseWithPool creates a Database that uses a connection pool for concurrent access. The pool is created with the given configuration and pre\-warmed with MinSize connections. The Database takes ownership of the pool and will close it when Database.Close\(\) is called.
 
 <a name="Database.Begin"></a>
-### func \(\*Database\) [Begin](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L256>)
+### func \(\*Database\) [Begin](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L250>)
 
 ```go
 func (db *Database) Begin(txType TransactionType) (*TransactionContext, error)
@@ -1385,7 +1351,7 @@ func (db *Database) Begin(txType TransactionType) (*TransactionContext, error)
 Begin starts a new TransactionContext. The caller must call Close\(\) when done. A finalizer will log a warning if the transaction is garbage\-collected without being closed.
 
 <a name="Database.BeginContext"></a>
-### func \(\*Database\) [BeginContext](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L263>)
+### func \(\*Database\) [BeginContext](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L257>)
 
 ```go
 func (db *Database) BeginContext(ctx context.Context, txType TransactionType) (*TransactionContext, error)
@@ -1438,7 +1404,7 @@ Alice at Acme
 </details>
 
 <a name="Database.Close"></a>
-### func \(\*Database\) [Close](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L152>)
+### func \(\*Database\) [Close](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L151>)
 
 ```go
 func (db *Database) Close()
@@ -1447,7 +1413,7 @@ func (db *Database) Close()
 Close closes the underlying connection if it is owned by this Database handle.
 
 <a name="Database.ExecuteRead"></a>
-### func \(\*Database\) [ExecuteRead](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L231>)
+### func \(\*Database\) [ExecuteRead](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L214>)
 
 ```go
 func (db *Database) ExecuteRead(ctx context.Context, query string) ([]map[string]any, error)
@@ -1458,7 +1424,7 @@ ExecuteRead executes a query in a new read transaction.
 If ctx is cancelled mid\-query, ExecuteRead returns ctx.Err\(\) immediately; see ExecuteWrite for how the deferred transaction close behaves after cancellation.
 
 <a name="Database.ExecuteSchema"></a>
-### func \(\*Database\) [ExecuteSchema](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L326>)
+### func \(\*Database\) [ExecuteSchema](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L319>)
 
 ```go
 func (db *Database) ExecuteSchema(ctx context.Context, query string) error
@@ -1469,7 +1435,7 @@ ExecuteSchema executes a schema modification query in a schema transaction.
 If ctx is cancelled mid\-query, ExecuteSchema returns ctx.Err\(\) without committing; see ExecuteWrite for how the deferred transaction close behaves after cancellation.
 
 <a name="Database.ExecuteWrite"></a>
-### func \(\*Database\) [ExecuteWrite](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L206>)
+### func \(\*Database\) [ExecuteWrite](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L205>)
 
 ```go
 func (db *Database) ExecuteWrite(ctx context.Context, query string) ([]map[string]any, error)
@@ -1480,7 +1446,7 @@ ExecuteWrite executes a query in a new write transaction and commits it. If Comm
 If ctx is cancelled mid\-query, ExecuteWrite returns ctx.Err\(\) without committing. With the go\-typeql driver the deferred transaction close does not block on the abandoned in\-flight call; the native handle is freed in the background once the driver call returns. Other Tx implementations may block in Close until their query call completes.
 
 <a name="Database.GetConn"></a>
-### func \(\*Database\) [GetConn](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L164>)
+### func \(\*Database\) [GetConn](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L163>)
 
 ```go
 func (db *Database) GetConn() Conn
@@ -1489,7 +1455,7 @@ func (db *Database) GetConn() Conn
 GetConn returns the underlying Conn implementation.
 
 <a name="Database.Manager"></a>
-### func \(\*Database\) [Manager](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L26>)
+### func \(\*Database\) [Manager](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L25>)
 
 ```go
 func (db *Database) Manager[T any]() (*Manager[T], error)
@@ -1498,7 +1464,7 @@ func (db *Database) Manager[T any]() (*Manager[T], error)
 Manager creates a Manager for model type T bound to db. T must be a struct that has been registered via Register\[T\]\(\).
 
 <a name="Database.MustManager"></a>
-### func \(\*Database\) [MustManager](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L33>)
+### func \(\*Database\) [MustManager](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L32>)
 
 ```go
 func (db *Database) MustManager[T any]() *Manager[T]
@@ -1507,7 +1473,7 @@ func (db *Database) MustManager[T any]() *Manager[T]
 MustManager creates a Manager for model type T bound to db and panics if the type has not been registered. Prefer Manager when the caller needs to handle registration failures explicitly.
 
 <a name="Database.Name"></a>
-### func \(\*Database\) [Name](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L159>)
+### func \(\*Database\) [Name](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L158>)
 
 ```go
 func (db *Database) Name() string
@@ -1516,7 +1482,7 @@ func (db *Database) Name() string
 Name returns the name of the database.
 
 <a name="Database.Schema"></a>
-### func \(\*Database\) [Schema](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L169>)
+### func \(\*Database\) [Schema](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L168>)
 
 ```go
 func (db *Database) Schema(ctx context.Context) (string, error)
@@ -1525,7 +1491,7 @@ func (db *Database) Schema(ctx context.Context) (string, error)
 Schema returns the current TypeQL schema definition for this database.
 
 <a name="Database.Transaction"></a>
-### func \(\*Database\) [Transaction](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L177>)
+### func \(\*Database\) [Transaction](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L176>)
 
 ```go
 func (db *Database) Transaction(txType TransactionType) (Tx, error)
@@ -1534,7 +1500,7 @@ func (db *Database) Transaction(txType TransactionType) (Tx, error)
 Transaction opens a new transaction of the specified type.
 
 <a name="Database.TransactionContext"></a>
-### func \(\*Database\) [TransactionContext](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L183>)
+### func \(\*Database\) [TransactionContext](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L182>)
 
 ```go
 func (db *Database) TransactionContext(ctx context.Context, txType TransactionType) (Tx, error)
@@ -1543,7 +1509,7 @@ func (db *Database) TransactionContext(ctx context.Context, txType TransactionTy
 TransactionContext opens a new transaction of the specified type and lets context\-aware Conn implementations honor cancellation while acquiring it.
 
 <a name="DeleteOption"></a>
-## type [DeleteOption](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L359>)
+## type [DeleteOption](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L313>)
 
 DeleteOption configures delete behavior.
 
@@ -1552,7 +1518,7 @@ type DeleteOption func(*deleteConfig)
 ```
 
 <a name="WithStrict"></a>
-### func [WithStrict](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L366>)
+### func [WithStrict](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L320>)
 
 ```go
 func WithStrict() DeleteOption
@@ -1561,7 +1527,7 @@ func WithStrict() DeleteOption
 WithStrict enables strict mode: delete returns an error if the instance doesn't exist.
 
 <a name="Entity"></a>
-## type [Entity](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/entity.go#L7-L15>)
+## type [Entity](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/entity.go#L6-L14>)
 
 Entity is the marker interface for TypeDB entity types. Structs that represent TypeDB entities must satisfy this interface, typically by embedding the BaseEntity type.
 
@@ -1755,7 +1721,7 @@ func Sub(a, b Expr) Expr
 Sub is a \- b.
 
 <a name="FetchBuilder"></a>
-## type [FetchBuilder](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/strategy.go#L33-L40>)
+## type [FetchBuilder](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/strategy.go#L32-L39>)
 
 FetchBuilder generates fetch clauses for a model kind.
 
@@ -1771,7 +1737,7 @@ type FetchBuilder interface {
 ```
 
 <a name="FieldInfo"></a>
-## type [FieldInfo](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L27-L53>)
+## type [FieldInfo](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L26-L52>)
 
 FieldInfo contains metadata about a single field in a model struct, mapping it to a TypeDB attribute.
 
@@ -1800,7 +1766,7 @@ type FieldInfo struct {
 ```
 
 <a name="FieldTag"></a>
-## type [FieldTag](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/tags.go#L11-L35>)
+## type [FieldTag](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/tags.go#L10-L34>)
 
 FieldTag contains the structured representation of a parsed \`typedb\` struct tag.
 
@@ -1833,7 +1799,7 @@ type FieldTag struct {
 ```
 
 <a name="ParseTag"></a>
-### func [ParseTag](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/tags.go#L58>)
+### func [ParseTag](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/tags.go#L57>)
 
 ```go
 func ParseTag(tag string) (FieldTag, error)
@@ -1842,7 +1808,7 @@ func ParseTag(tag string) (FieldTag, error)
 ParseTag parses the content of a \`typedb\` struct tag into a FieldTag structure. It supports options like key, unique, cardinality \(card=M..N\), roles \(role:name\), type name overrides \(type:name\), supertype declarations \(sub:parent\-name\), and value type overrides \(value:decimal\).
 
 <a name="FieldTag.IsRole"></a>
-### func \(FieldTag\) [IsRole](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/tags.go#L50>)
+### func \(FieldTag\) [IsRole](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/tags.go#L49>)
 
 ```go
 func (ft FieldTag) IsRole() bool
@@ -2068,7 +2034,7 @@ func Startswith(attr string, prefix string) Filter
 Startswith creates a filter that checks if a string attribute starts with a literal prefix. The prefix is treated as data: regex metacharacters are escaped before it is compiled into the underlying TypeQL "like" pattern. Use Like or Regex for raw regex matching.
 
 <a name="FunctionQuery"></a>
-## type [FunctionQuery](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/function_query.go#L13-L17>)
+## type [FunctionQuery](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/function_query.go#L14-L18>)
 
 FunctionQuery builds and executes a call of one function that returns a single value: a schema function \(defined with \`fun\`\) or a fully qualified built\-in function. The query is "match let $result = f\(args\); select $result;". Functions that return a stream or a tuple are not supported.
 
@@ -2079,7 +2045,7 @@ type FunctionQuery struct {
 ```
 
 <a name="NewFunctionQuery"></a>
-### func [NewFunctionQuery](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/function_query.go#L22>)
+### func [NewFunctionQuery](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/function_query.go#L23>)
 
 ```go
 func NewFunctionQuery(db *Database, funcName string) *FunctionQuery
@@ -2088,7 +2054,7 @@ func NewFunctionQuery(db *Database, funcName string) *FunctionQuery
 NewFunctionQuery creates a query for a TypeDB schema function. funcName is the function name as defined in the schema, or a fully qualified built\-in name such as "std::math::abs".
 
 <a name="FunctionQuery.Arg"></a>
-### func \(\*FunctionQuery\) [Arg](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/function_query.go#L28>)
+### func \(\*FunctionQuery\) [Arg](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/function_query.go#L29>)
 
 ```go
 func (fq *FunctionQuery) Arg(value any) *FunctionQuery
@@ -2097,7 +2063,7 @@ func (fq *FunctionQuery) Arg(value any) *FunctionQuery
 Arg adds an argument to the function call. The value is formatted using FormatValue.
 
 <a name="FunctionQuery.ArgRaw"></a>
-### func \(\*FunctionQuery\) [ArgRaw](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/function_query.go#L36>)
+### func \(\*FunctionQuery\) [ArgRaw](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/function_query.go#L37>)
 
 ```go
 func (fq *FunctionQuery) ArgRaw(expr string) *FunctionQuery
@@ -2106,7 +2072,7 @@ func (fq *FunctionQuery) ArgRaw(expr string) *FunctionQuery
 ArgRaw adds a pre\-formatted TypeQL argument, for example an expression of constants such as "2 \+ 3". The query has no match patterns, so a variable reference is not bound and the server rejects the query.
 
 <a name="FunctionQuery.Build"></a>
-### func \(\*FunctionQuery\) [Build](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/function_query.go#L45>)
+### func \(\*FunctionQuery\) [Build](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/function_query.go#L46>)
 
 ```go
 func (fq *FunctionQuery) Build() string
@@ -2115,7 +2081,7 @@ func (fq *FunctionQuery) Build() string
 Build returns the TypeQL query string for calling the function. The query binds the function result to $result, so each result row has the key "result". funcName can be a schema function or a fully qualified built\-in function \(TypeQL 3.13.4\), for example "std::math::log10".
 
 <a name="FunctionQuery.Execute"></a>
-### func \(\*FunctionQuery\) [Execute](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/function_query.go#L51>)
+### func \(\*FunctionQuery\) [Execute](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/function_query.go#L52>)
 
 ```go
 func (fq *FunctionQuery) Execute(ctx context.Context) ([]map[string]any, error)
@@ -2124,7 +2090,7 @@ func (fq *FunctionQuery) Execute(ctx context.Context) ([]map[string]any, error)
 Execute runs the function query and returns the raw results.
 
 <a name="GroupByQuery"></a>
-## type [GroupByQuery](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L657-L661>)
+## type [GroupByQuery](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/aggregate.go#L102-L105>)
 
 GroupByQuery groups results by an attribute and supports aggregate operations.
 
@@ -2135,7 +2101,7 @@ type GroupByQuery[T any] struct {
 ```
 
 <a name="GroupByQuery[T].Aggregate"></a>
-### func \(\*GroupByQuery\[T\]\) [Aggregate](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L670>)
+### func \(\*GroupByQuery\[T\]\) [Aggregate](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/aggregate.go#L114>)
 
 ```go
 func (gq *GroupByQuery[T]) Aggregate(ctx context.Context, specs ...AggregateSpec) (map[string]map[string]float64, error)
@@ -2144,7 +2110,7 @@ func (gq *GroupByQuery[T]) Aggregate(ctx context.Context, specs ...AggregateSpec
 Aggregate runs aggregations per group and returns results keyed by group value. Returns map\[groupValue\]map\[aggKey\]float64, where aggKey is "fn\_attr".
 
 <a name="HydrationError"></a>
-## type [HydrationError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L34-L38>)
+## type [HydrationError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L33-L37>)
 
 HydrationError is returned when an error occurs while populating a Go struct with data retrieved from TypeDB.
 
@@ -2157,7 +2123,7 @@ type HydrationError struct {
 ```
 
 <a name="HydrationError.Error"></a>
-### func \(\*HydrationError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L41>)
+### func \(\*HydrationError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L40>)
 
 ```go
 func (e *HydrationError) Error() string
@@ -2166,7 +2132,7 @@ func (e *HydrationError) Error() string
 Error returns the error message for HydrationError.
 
 <a name="HydrationError.Unwrap"></a>
-### func \(\*HydrationError\) [Unwrap](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L46>)
+### func \(\*HydrationError\) [Unwrap](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L45>)
 
 ```go
 func (e *HydrationError) Unwrap() error
@@ -2237,7 +2203,7 @@ func (f *InFilter) Validate() error
 Validate reports construction errors: an invalid attribute name or a non\-scalar member value.
 
 <a name="InsertBuilder"></a>
-## type [InsertBuilder](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/strategy.go#L13-L18>)
+## type [InsertBuilder](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/strategy.go#L12-L17>)
 
 InsertBuilder generates write\-oriented TypeQL clauses for a model kind.
 
@@ -2273,7 +2239,7 @@ func (e *InvalidIdentifierError) Error() string
 
 
 <a name="KeyAttributeError"></a>
-## type [KeyAttributeError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L20-L24>)
+## type [KeyAttributeError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L19-L23>)
 
 KeyAttributeError is returned by Manager.Insert, Manager.InsertMany, Manager.Put, and Manager.PutMany when a mandatory key attribute is unset \(nil or the zero value\) on the instance being written.
 
@@ -2286,7 +2252,7 @@ type KeyAttributeError struct {
 ```
 
 <a name="KeyAttributeError.Error"></a>
-### func \(\*KeyAttributeError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L27>)
+### func \(\*KeyAttributeError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L26>)
 
 ```go
 func (e *KeyAttributeError) Error() string
@@ -2295,7 +2261,7 @@ func (e *KeyAttributeError) Error() string
 Error returns the error message for KeyAttributeError.
 
 <a name="Manager"></a>
-## type [Manager](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L17-L22>)
+## type [Manager](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L16-L21>)
 
 Manager provides high\-level, generic CRUD \(Create, Read, Update, Delete\) operations for a registered TypeDB model type T.
 
@@ -2306,7 +2272,7 @@ type Manager[T any] struct {
 ```
 
 <a name="MustNewManager"></a>
-### func [MustNewManager](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L66>)
+### func [MustNewManager](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L65>)
 
 ```go
 func MustNewManager[T any](db *Database) *Manager[T]
@@ -2315,7 +2281,7 @@ func MustNewManager[T any](db *Database) *Manager[T]
 MustNewManager creates a new Manager for the model type T and panics if the type has not been registered. Prefer NewManager when the caller needs to handle registration failures explicitly.
 
 <a name="MustNewManagerWithTx"></a>
-### func [MustNewManagerWithTx](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L91>)
+### func [MustNewManagerWithTx](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L86>)
 
 ```go
 func MustNewManagerWithTx[T any](tc *TransactionContext) *Manager[T]
@@ -2324,7 +2290,7 @@ func MustNewManagerWithTx[T any](tc *TransactionContext) *Manager[T]
 MustNewManagerWithTx creates a Manager bound to an existing transaction context and panics if the model type has not been registered.
 
 <a name="NewManager"></a>
-### func [NewManager](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L51>)
+### func [NewManager](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L50>)
 
 ```go
 func NewManager[T any](db *Database) (*Manager[T], error)
@@ -2333,7 +2299,7 @@ func NewManager[T any](db *Database) (*Manager[T], error)
 NewManager creates a new Manager for the model type T. T must be a struct that has been registered via Register\[T\]\(\).
 
 <a name="NewManagerWithTx"></a>
-### func [NewManagerWithTx](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L76>)
+### func [NewManagerWithTx](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L75>)
 
 ```go
 func NewManagerWithTx[T any](tc *TransactionContext) (*Manager[T], error)
@@ -2342,7 +2308,7 @@ func NewManagerWithTx[T any](tc *TransactionContext) (*Manager[T], error)
 NewManagerWithTx creates a Manager bound to an existing transaction context. All operations performed by this manager will use the provided transaction.
 
 <a name="Manager[T].All"></a>
-### func \(\*Manager\[T\]\) [All](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L207>)
+### func \(\*Manager\[T\]\) [All](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L147>)
 
 ```go
 func (m *Manager[T]) All(ctx context.Context) ([]*T, error)
@@ -2351,7 +2317,7 @@ func (m *Manager[T]) All(ctx context.Context) ([]*T, error)
 All retrieves all instances of the model type T from the database.
 
 <a name="Manager[T].Delete"></a>
-### func \(\*Manager\[T\]\) [Delete](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L371>)
+### func \(\*Manager\[T\]\) [Delete](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L325>)
 
 ```go
 func (m *Manager[T]) Delete(ctx context.Context, instance *T, opts ...DeleteOption) error
@@ -2360,7 +2326,7 @@ func (m *Manager[T]) Delete(ctx context.Context, instance *T, opts ...DeleteOpti
 Delete deletes an instance by IID.
 
 <a name="Manager[T].DeleteMany"></a>
-### func \(\*Manager\[T\]\) [DeleteMany](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L420>)
+### func \(\*Manager\[T\]\) [DeleteMany](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L360>)
 
 ```go
 func (m *Manager[T]) DeleteMany(ctx context.Context, instances []*T, opts ...DeleteOption) error
@@ -2378,7 +2344,7 @@ func (m *Manager[T]) ForEach(ctx context.Context, filters map[string]any, fn fun
 ForEach reads matching models and calls fn once per answer row. The callback may retain its \*T: each row is hydrated into a separate model. Returning ErrStopIteration ends the read successfully; other errors stop and return. When the transaction supports row streaming, no result slice is retained. Otherwise the transaction first materializes all raw rows, but the ORM still hydrates and delivers one model at a time.
 
 <a name="Manager[T].ForEachWithRoles"></a>
-### func \(\*Manager\[T\]\) [ForEachWithRoles](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/each.go#L38>)
+### func \(\*Manager\[T\]\) [ForEachWithRoles](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/each.go#L27>)
 
 ```go
 func (m *Manager[T]) ForEachWithRoles(ctx context.Context, filters map[string]any, fn func(*T) error) error
@@ -2387,7 +2353,7 @@ func (m *Manager[T]) ForEachWithRoles(ctx context.Context, filters map[string]an
 ForEachWithRoles streams models with their role players, like GetWithRoles. Nested role\-player models are separately hydrated and safe to retain.
 
 <a name="Manager[T].Get"></a>
-### func \(\*Manager\[T\]\) [Get](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L165>)
+### func \(\*Manager\[T\]\) [Get](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L119>)
 
 ```go
 func (m *Manager[T]) Get(ctx context.Context, filters map[string]any) ([]*T, error)
@@ -2396,7 +2362,7 @@ func (m *Manager[T]) Get(ctx context.Context, filters map[string]any) ([]*T, err
 Get retrieves instances of T that match the specified attribute filters. filters is a map where keys are TypeDB attribute names and values are the target values.
 
 <a name="Manager[T].GetByIID"></a>
-### func \(\*Manager\[T\]\) [GetByIID](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L242>)
+### func \(\*Manager\[T\]\) [GetByIID](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L197>)
 
 ```go
 func (m *Manager[T]) GetByIID(ctx context.Context, iid string) (*T, error)
@@ -2405,7 +2371,7 @@ func (m *Manager[T]) GetByIID(ctx context.Context, iid string) (*T, error)
 GetByIID retrieves a single instance of T by its internal instance ID \(IID\). It returns nil if no instance is found with the given IID. The IID must match 0x\[0\-9a\-fA\-F\]\+; anything else is rejected with an error before any query is sent.
 
 <a name="Manager[T].GetByIIDPolymorphic"></a>
-### func \(\*Manager\[T\]\) [GetByIIDPolymorphic](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L700>)
+### func \(\*Manager\[T\]\) [GetByIIDPolymorphic](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L601>)
 
 ```go
 func (m *Manager[T]) GetByIIDPolymorphic(ctx context.Context, iid string) (*T, string, error)
@@ -2414,7 +2380,7 @@ func (m *Manager[T]) GetByIIDPolymorphic(ctx context.Context, iid string) (*T, s
 GetByIIDPolymorphic fetches a single instance by IID with polymorphic type resolution. It resolves the actual stored type and fetches all of that type's attributes, so subtype\-specific fields are preserved when the concrete type is registered. Returns the instance hydrated as \*T \(base type fields only\), the type label, and an error if any. Use GetByIIDPolymorphicAny for full subtype hydration. Returns nil, "", nil if not found.
 
 <a name="Manager[T].GetByIIDPolymorphicAny"></a>
-### func \(\*Manager\[T\]\) [GetByIIDPolymorphicAny](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L745>)
+### func \(\*Manager\[T\]\) [GetByIIDPolymorphicAny](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L620>)
 
 ```go
 func (m *Manager[T]) GetByIIDPolymorphicAny(ctx context.Context, iid string) (any, string, error)
@@ -2423,7 +2389,7 @@ func (m *Manager[T]) GetByIIDPolymorphicAny(ctx context.Context, iid string) (an
 GetByIIDPolymorphicAny fetches a single instance by IID and hydrates it as the actual concrete subtype. Unlike GetByIIDPolymorphic which always returns \*T, this returns any \(the concrete type pointer\) so subtype\-specific fields are preserved. The concrete subtype must be registered via Register\[ConcreteType\]\(\). Returns nil, "", nil if not found.
 
 <a name="Manager[T].GetOne"></a>
-### func \(\*Manager\[T\]\) [GetOne](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L189>)
+### func \(\*Manager\[T\]\) [GetOne](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L129>)
 
 ```go
 func (m *Manager[T]) GetOne(ctx context.Context, filters map[string]any) (*T, error)
@@ -2441,7 +2407,7 @@ func (m *Manager[T]) GetProjected(ctx context.Context, filters map[string]any, s
 GetProjected reads selected attributes without creating mutable model values. The filter keys and projection fields use TypeDB attribute names.
 
 <a name="Manager[T].GetWithRoles"></a>
-### func \(\*Manager\[T\]\) [GetWithRoles](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L215>)
+### func \(\*Manager\[T\]\) [GetWithRoles](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L155>)
 
 ```go
 func (m *Manager[T]) GetWithRoles(ctx context.Context, filters map[string]any) ([]*T, error)
@@ -2450,7 +2416,7 @@ func (m *Manager[T]) GetWithRoles(ctx context.Context, filters map[string]any) (
 GetWithRoles retrieves instances of T and populates their role players. This is primarily used for relation models.
 
 <a name="Manager[T].Insert"></a>
-### func \(\*Manager\[T\]\) [Insert](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L117>)
+### func \(\*Manager\[T\]\) [Insert](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L111>)
 
 ```go
 func (m *Manager[T]) Insert(ctx context.Context, instance *T) error
@@ -2459,7 +2425,7 @@ func (m *Manager[T]) Insert(ctx context.Context, instance *T) error
 Insert adds a new instance of T to the database. If T has key fields, the instance's internal IID will be populated upon success. Key attributes must be set to non\-zero values; a missing key returns a \*KeyAttributeError instead of silently inserting a zero\-value key.
 
 <a name="Manager[T].InsertMany"></a>
-### func \(\*Manager\[T\]\) [InsertMany](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L641>)
+### func \(\*Manager\[T\]\) [InsertMany](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L521>)
 
 ```go
 func (m *Manager[T]) InsertMany(ctx context.Context, instances []*T) error
@@ -2468,7 +2434,7 @@ func (m *Manager[T]) InsertMany(ctx context.Context, instances []*T) error
 InsertMany inserts multiple instances in a single transaction. For scalar entity models it sends typed\-row batches of up to 32 instances; a nil pointer field leaves that attribute out, as Insert does.
 
 <a name="Manager[T].Put"></a>
-### func \(\*Manager\[T\]\) [Put](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L522>)
+### func \(\*Manager\[T\]\) [Put](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L450>)
 
 ```go
 func (m *Manager[T]) Put(ctx context.Context, instance *T) error
@@ -2477,7 +2443,7 @@ func (m *Manager[T]) Put(ctx context.Context, instance *T) error
 Put upserts an instance \(insert or update\). After a successful put, the instance's IID is populated \(if it has key fields\). Key attributes must be set to non\-zero values; a missing key returns a \*KeyAttributeError since the upsert match is meaningless without it.
 
 <a name="Manager[T].PutMany"></a>
-### func \(\*Manager\[T\]\) [PutMany](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L562>)
+### func \(\*Manager\[T\]\) [PutMany](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L512>)
 
 ```go
 func (m *Manager[T]) PutMany(ctx context.Context, instances []*T) error
@@ -2486,7 +2452,7 @@ func (m *Manager[T]) PutMany(ctx context.Context, instances []*T) error
 PutMany upserts multiple instances in a single transaction. For keyed models, each put returns its IID in the same query. IIDs are assigned after the transaction completes successfully.
 
 <a name="Manager[T].Query"></a>
-### func \(\*Manager\[T\]\) [Query](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L743>)
+### func \(\*Manager\[T\]\) [Query](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L463>)
 
 ```go
 func (m *Manager[T]) Query() *Query[T]
@@ -2495,7 +2461,7 @@ func (m *Manager[T]) Query() *Query[T]
 Query returns a new chainable query builder for this model.
 
 <a name="Manager[T].Update"></a>
-### func \(\*Manager\[T\]\) [Update](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L267>)
+### func \(\*Manager\[T\]\) [Update](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L222>)
 
 ```go
 func (m *Manager[T]) Update(ctx context.Context, instance *T) error
@@ -2504,7 +2470,7 @@ func (m *Manager[T]) Update(ctx context.Context, instance *T) error
 Update modifies an existing instance of T in the database. The instance must have its IID populated \(typically from a prior Get or Insert\).
 
 <a name="Manager[T].UpdateMany"></a>
-### func \(\*Manager\[T\]\) [UpdateMany](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L496>)
+### func \(\*Manager\[T\]\) [UpdateMany](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L429>)
 
 ```go
 func (m *Manager[T]) UpdateMany(ctx context.Context, instances []*T) error
@@ -2513,7 +2479,7 @@ func (m *Manager[T]) UpdateMany(ctx context.Context, instances []*T) error
 UpdateMany updates multiple instances in a single transaction. Compatible scalar entity updates with distinct IIDs use bounded typed\-row batches; other shapes retain the per\-instance update path.
 
 <a name="MatchBuilder"></a>
-## type [MatchBuilder](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/strategy.go#L21-L30>)
+## type [MatchBuilder](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/strategy.go#L20-L29>)
 
 MatchBuilder generates match clauses for a model kind.
 
@@ -2531,7 +2497,7 @@ type MatchBuilder interface {
 ```
 
 <a name="Meta"></a>
-## type [Meta](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L288-L293>)
+## type [Meta](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L287-L292>)
 
 Meta describes a TypeDB @meta\("key", "value"\) annotation.
 
@@ -2545,7 +2511,7 @@ type Meta struct {
 ```
 
 <a name="MigrateOption"></a>
-## type [MigrateOption](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L467>)
+## type [MigrateOption](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L466>)
 
 MigrateOption configures migration behavior.
 
@@ -2554,7 +2520,7 @@ type MigrateOption func(*migrateConfig)
 ```
 
 <a name="WithDestructive"></a>
-### func [WithDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L474>)
+### func [WithDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L473>)
 
 ```go
 func WithDestructive() MigrateOption
@@ -2563,7 +2529,7 @@ func WithDestructive() MigrateOption
 WithDestructive enables destructive migration \(removals\).
 
 <a name="MigrationError"></a>
-## type [MigrationError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L89-L92>)
+## type [MigrationError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L88-L91>)
 
 MigrationError is returned when an error occurs during the execution of a schema migration.
 
@@ -2575,7 +2541,7 @@ type MigrationError struct {
 ```
 
 <a name="MigrationError.Error"></a>
-### func \(\*MigrationError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L95>)
+### func \(\*MigrationError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L94>)
 
 ```go
 func (e *MigrationError) Error() string
@@ -2584,7 +2550,7 @@ func (e *MigrationError) Error() string
 Error returns the error message for MigrationError.
 
 <a name="MigrationError.Unwrap"></a>
-### func \(\*MigrationError\) [Unwrap](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L100>)
+### func \(\*MigrationError\) [Unwrap](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L99>)
 
 ```go
 func (e *MigrationError) Unwrap() error
@@ -2593,7 +2559,7 @@ func (e *MigrationError) Unwrap() error
 Unwrap returns the underlying cause of the MigrationError.
 
 <a name="MigrationPlan"></a>
-## type [MigrationPlan](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L454-L465>)
+## type [MigrationPlan](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L453-L464>)
 
 MigrationPlan is a reviewable preview of the schema changes that Migrate, MigrateWithState, or SyncSchema would execute. Build one with SchemaDiff.Plan or PlanSchema; nothing is executed until the plan's queries are run.
 
@@ -2613,7 +2579,7 @@ type MigrationPlan struct {
 ```
 
 <a name="PlanSchema"></a>
-### func [PlanSchema](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L652>)
+### func [PlanSchema](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L651>)
 
 ```go
 func PlanSchema(ctx context.Context, db *Database, opts ...SyncSchemaOption) (*MigrationPlan, error)
@@ -2622,7 +2588,7 @@ func PlanSchema(ctx context.Context, db *Database, opts ...SyncSchemaOption) (*M
 PlanSchema computes the migration plan that SyncSchema would execute with the same options, without executing anything. Use it to review the exact statement list — especially the undefine block produced by WithForce\(\) — before applying it \(issue \#62\).
 
 <a name="MigrationPlan.IsEmpty"></a>
-### func \(\*MigrationPlan\) [IsEmpty](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L468>)
+### func \(\*MigrationPlan\) [IsEmpty](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L467>)
 
 ```go
 func (p *MigrationPlan) IsEmpty() bool
@@ -2631,7 +2597,7 @@ func (p *MigrationPlan) IsEmpty() bool
 IsEmpty returns true when the plan contains nothing to execute.
 
 <a name="MigrationPlan.Summary"></a>
-### func \(\*MigrationPlan\) [Summary](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L471>)
+### func \(\*MigrationPlan\) [Summary](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L470>)
 
 ```go
 func (p *MigrationPlan) Summary() string
@@ -2640,7 +2606,7 @@ func (p *MigrationPlan) Summary() string
 Summary returns the human\-readable summary of the underlying diff.
 
 <a name="MigrationRecord"></a>
-## type [MigrationRecord](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L25-L32>)
+## type [MigrationRecord](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L24-L31>)
 
 MigrationRecord represents a single schema migration that has been successfully applied to the database.
 
@@ -2656,7 +2622,7 @@ type MigrationRecord struct {
 ```
 
 <a name="MigrationState"></a>
-## type [MigrationState](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L36-L38>)
+## type [MigrationState](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L35-L37>)
 
 MigrationState provides methods for tracking and managing the history of applied migrations within a TypeDB database.
 
@@ -2667,7 +2633,7 @@ type MigrationState struct {
 ```
 
 <a name="NewMigrationState"></a>
-### func [NewMigrationState](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L41>)
+### func [NewMigrationState](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L40>)
 
 ```go
 func NewMigrationState(db *Database) *MigrationState
@@ -2676,7 +2642,7 @@ func NewMigrationState(db *Database) *MigrationState
 NewMigrationState initializes a new MigrationState tracker for the given database.
 
 <a name="MigrationState.Applied"></a>
-### func \(\*MigrationState\) [Applied](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L53>)
+### func \(\*MigrationState\) [Applied](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L52>)
 
 ```go
 func (ms *MigrationState) Applied(ctx context.Context) ([]MigrationRecord, error)
@@ -2685,7 +2651,7 @@ func (ms *MigrationState) Applied(ctx context.Context) ([]MigrationRecord, error
 Applied retrieves all migration records stored in the database, ordered by their application timestamp.
 
 <a name="MigrationState.EnsureSchema"></a>
-### func \(\*MigrationState\) [EnsureSchema](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L47>)
+### func \(\*MigrationState\) [EnsureSchema](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L46>)
 
 ```go
 func (ms *MigrationState) EnsureSchema(ctx context.Context) error
@@ -2694,7 +2660,7 @@ func (ms *MigrationState) EnsureSchema(ctx context.Context) error
 EnsureSchema creates the internal TypeDB schema required for tracking migrations. This operation is idempotent and safe to call multiple times.
 
 <a name="MigrationState.IsApplied"></a>
-### func \(\*MigrationState\) [IsApplied](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L100>)
+### func \(\*MigrationState\) [IsApplied](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L99>)
 
 ```go
 func (ms *MigrationState) IsApplied(ctx context.Context, hash string) (bool, error)
@@ -2703,7 +2669,7 @@ func (ms *MigrationState) IsApplied(ctx context.Context, hash string) (bool, err
 IsApplied checks if a migration with the specified hash has already been applied.
 
 <a name="MigrationState.Record"></a>
-### func \(\*MigrationState\) [Record](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L156>)
+### func \(\*MigrationState\) [Record](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L159>)
 
 ```go
 func (ms *MigrationState) Record(ctx context.Context, hash, summary string) error
@@ -2712,7 +2678,7 @@ func (ms *MigrationState) Record(ctx context.Context, hash, summary string) erro
 Record saves a new migration record to the database after it has been applied.
 
 <a name="ModelInfo"></a>
-## type [ModelInfo](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L57-L84>)
+## type [ModelInfo](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L56-L83>)
 
 ModelInfo contains comprehensive metadata about a registered TypeDB model, including its mapping to a Go struct and its TypeDB schema properties.
 
@@ -2743,7 +2709,7 @@ type ModelInfo struct {
 ```
 
 <a name="ExtractModelInfo"></a>
-### func [ExtractModelInfo](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L112>)
+### func [ExtractModelInfo](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L111>)
 
 ```go
 func ExtractModelInfo(t reflect.Type) (*ModelInfo, error)
@@ -2752,7 +2718,7 @@ func ExtractModelInfo(t reflect.Type) (*ModelInfo, error)
 ExtractModelInfo analyzes a Go struct type and extracts its TypeDB model metadata. The struct must embed BaseEntity or BaseRelation to be a valid model. Type\-level tag options \(abstract, type:name, sub:parent\-name\) may appear on any field, including the embedded base field and blank \(\`\_\`\) fields. Fields with unsupported Go types or option\-only tags without an attribute name cause an error so invalid schemas fail at registration time.
 
 <a name="Lookup"></a>
-### func [Lookup](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L149>)
+### func [Lookup](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L158>)
 
 ```go
 func Lookup(typeName string) (*ModelInfo, bool)
@@ -2761,7 +2727,7 @@ func Lookup(typeName string) (*ModelInfo, bool)
 Lookup retrieves ModelInfo for a given TypeDB type name.
 
 <a name="LookupByGoName"></a>
-### func [LookupByGoName](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L168>)
+### func [LookupByGoName](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L177>)
 
 ```go
 func LookupByGoName(name string) (*ModelInfo, bool)
@@ -2770,7 +2736,7 @@ func LookupByGoName(name string) (*ModelInfo, bool)
 LookupByGoName retrieves ModelInfo based on the name of the Go struct.
 
 <a name="LookupType"></a>
-### func [LookupType](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L157>)
+### func [LookupType](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L166>)
 
 ```go
 func LookupType(t reflect.Type) (*ModelInfo, bool)
@@ -2779,7 +2745,7 @@ func LookupType(t reflect.Type) (*ModelInfo, bool)
 LookupType retrieves ModelInfo for a given Go reflect.Type.
 
 <a name="RegisteredTypes"></a>
-### func [RegisteredTypes](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L182>)
+### func [RegisteredTypes](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L188>)
 
 ```go
 func RegisteredTypes() []*ModelInfo
@@ -2788,7 +2754,7 @@ func RegisteredTypes() []*ModelInfo
 RegisteredTypes returns a slice containing ModelInfo for all registered types in a deterministic order: sorted by TypeName, with registered supertypes always preceding their subtypes. Deterministic ordering keeps generated schemas and migration plans stable across runs.
 
 <a name="ResolveType"></a>
-### func [ResolveType](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L239>)
+### func [ResolveType](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L245>)
 
 ```go
 func ResolveType(typeLabel string) (*ModelInfo, bool)
@@ -2797,7 +2763,7 @@ func ResolveType(typeLabel string) (*ModelInfo, bool)
 ResolveType maps a TypeDB type label to its registered ModelInfo.
 
 <a name="SubtypesOf"></a>
-### func [SubtypesOf](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L223>)
+### func [SubtypesOf](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L229>)
 
 ```go
 func SubtypesOf(typeName string) []*ModelInfo
@@ -2806,7 +2772,7 @@ func SubtypesOf(typeName string) []*ModelInfo
 SubtypesOf returns a slice of registered types that are direct subtypes of the specified parent type, sorted by TypeName.
 
 <a name="ModelInfo.FieldByAttrName"></a>
-### func \(\*ModelInfo\) [FieldByAttrName](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L97>)
+### func \(\*ModelInfo\) [FieldByAttrName](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L96>)
 
 ```go
 func (m *ModelInfo) FieldByAttrName(attrName string) (FieldInfo, bool)
@@ -2815,7 +2781,7 @@ func (m *ModelInfo) FieldByAttrName(attrName string) (FieldInfo, bool)
 FieldByAttrName retrieves FieldInfo by the TypeDB attribute name.
 
 <a name="ModelInfo.FieldByName"></a>
-### func \(\*ModelInfo\) [FieldByName](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L87>)
+### func \(\*ModelInfo\) [FieldByName](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L86>)
 
 ```go
 func (m *ModelInfo) FieldByName(name string) (FieldInfo, bool)
@@ -2824,7 +2790,7 @@ func (m *ModelInfo) FieldByName(name string) (FieldInfo, bool)
 FieldByName retrieves FieldInfo by the Go struct field name.
 
 <a name="ModelKind"></a>
-## type [ModelKind](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L16>)
+## type [ModelKind](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L15>)
 
 ModelKind specifies whether a registered TypeDB model is an entity or a relation.
 
@@ -2844,7 +2810,7 @@ const (
 ```
 
 <a name="ModelStrategy"></a>
-## type [ModelStrategy](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/strategy.go#L43-L47>)
+## type [ModelStrategy](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/strategy.go#L42-L46>)
 
 ModelStrategy composes the query builders needed for a model kind.
 
@@ -2857,7 +2823,7 @@ type ModelStrategy interface {
 ```
 
 <a name="ModifyOwnership"></a>
-## type [ModifyOwnership](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L220-L225>)
+## type [ModifyOwnership](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L219-L224>)
 
 ModifyOwnership represents changing annotations on an existing owns clause.
 
@@ -2871,7 +2837,7 @@ type ModifyOwnership struct {
 ```
 
 <a name="ModifyOwnership.IsDestructive"></a>
-### func \(ModifyOwnership\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L235>)
+### func \(ModifyOwnership\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L234>)
 
 ```go
 func (op ModifyOwnership) IsDestructive() bool
@@ -2880,7 +2846,7 @@ func (op ModifyOwnership) IsDestructive() bool
 
 
 <a name="ModifyOwnership.IsReversible"></a>
-### func \(ModifyOwnership\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L234>)
+### func \(ModifyOwnership\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L233>)
 
 ```go
 func (op ModifyOwnership) IsReversible() bool
@@ -2889,7 +2855,7 @@ func (op ModifyOwnership) IsReversible() bool
 
 
 <a name="ModifyOwnership.RollbackTypeQL"></a>
-### func \(ModifyOwnership\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L236>)
+### func \(ModifyOwnership\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L235>)
 
 ```go
 func (op ModifyOwnership) RollbackTypeQL() string
@@ -2898,7 +2864,7 @@ func (op ModifyOwnership) RollbackTypeQL() string
 
 
 <a name="ModifyOwnership.ToTypeQL"></a>
-### func \(ModifyOwnership\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L227>)
+### func \(ModifyOwnership\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L226>)
 
 ```go
 func (op ModifyOwnership) ToTypeQL() string
@@ -2927,7 +2893,7 @@ func (f *NotFilter) Validate() error
 Validate recursively validates the inner filter.
 
 <a name="NotFoundError"></a>
-## type [NotFoundError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L106-L108>)
+## type [NotFoundError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L105-L107>)
 
 NotFoundError is returned by Manager.GetOne when a query expected to return an instance finds no matching results.
 
@@ -2938,7 +2904,7 @@ type NotFoundError struct {
 ```
 
 <a name="NotFoundError.Error"></a>
-### func \(\*NotFoundError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L111>)
+### func \(\*NotFoundError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L110>)
 
 ```go
 func (e *NotFoundError) Error() string
@@ -2947,7 +2913,7 @@ func (e *NotFoundError) Error() string
 Error returns the error message for NotFoundError.
 
 <a name="NotRegisteredError"></a>
-## type [NotRegisteredError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L8-L10>)
+## type [NotRegisteredError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L7-L9>)
 
 NotRegisteredError is returned when an operation is attempted on a Go type that has not been registered with the ORM.
 
@@ -2958,7 +2924,7 @@ type NotRegisteredError struct {
 ```
 
 <a name="NotRegisteredError.Error"></a>
-### func \(\*NotRegisteredError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L13>)
+### func \(\*NotRegisteredError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L12>)
 
 ```go
 func (e *NotRegisteredError) Error() string
@@ -2967,7 +2933,7 @@ func (e *NotRegisteredError) Error() string
 Error returns the error message for NotRegisteredError.
 
 <a name="NotUniqueError"></a>
-## type [NotUniqueError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L117-L120>)
+## type [NotUniqueError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L116-L119>)
 
 NotUniqueError is returned by Manager.GetOne when a query expected to return a single unique instance finds multiple matches.
 
@@ -2979,7 +2945,7 @@ type NotUniqueError struct {
 ```
 
 <a name="NotUniqueError.Error"></a>
-### func \(\*NotUniqueError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L123>)
+### func \(\*NotUniqueError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L122>)
 
 ```go
 func (e *NotUniqueError) Error() string
@@ -2988,7 +2954,7 @@ func (e *NotUniqueError) Error() string
 Error returns the error message for NotUniqueError.
 
 <a name="Operation"></a>
-## type [Operation](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L7-L16>)
+## type [Operation](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L6-L15>)
 
 Operation defines the interface for a single, atomic schema migration step.
 
@@ -3026,7 +2992,7 @@ func (f *OrFilter) Validate() error
 Validate recursively validates all child filters.
 
 <a name="OrderClause"></a>
-## type [OrderClause](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L24-L27>)
+## type [OrderClause](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L23-L26>)
 
 OrderClause specifies an attribute name and sort direction for query results.
 
@@ -3038,7 +3004,7 @@ type OrderClause struct {
 ```
 
 <a name="OwnsChange"></a>
-## type [OwnsChange](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L75-L79>)
+## type [OwnsChange](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L74-L78>)
 
 OwnsChange describes an attribute ownership to be added to a type.
 
@@ -3051,7 +3017,7 @@ type OwnsChange struct {
 ```
 
 <a name="OwnsModify"></a>
-## type [OwnsModify](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L98-L103>)
+## type [OwnsModify](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L97-L102>)
 
 OwnsModify describes an in\-place annotation change on an existing ownership, applied with a redefine statement.
 
@@ -3065,7 +3031,7 @@ type OwnsModify struct {
 ```
 
 <a name="PlaysChange"></a>
-## type [PlaysChange](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L90-L94>)
+## type [PlaysChange](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L89-L93>)
 
 PlaysChange describes a plays clause \(TypeName plays Relation:Role\) to be added to an existing type.
 
@@ -3078,7 +3044,7 @@ type PlaysChange struct {
 ```
 
 <a name="PoolConfig"></a>
-## type [PoolConfig](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L15-L24>)
+## type [PoolConfig](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L16-L25>)
 
 PoolConfig specifies connection pool behavior.
 
@@ -3096,7 +3062,7 @@ type PoolConfig struct {
 ```
 
 <a name="DefaultPoolConfig"></a>
-### func [DefaultPoolConfig](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L27>)
+### func [DefaultPoolConfig](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L28>)
 
 ```go
 func DefaultPoolConfig() PoolConfig
@@ -3105,7 +3071,7 @@ func DefaultPoolConfig() PoolConfig
 DefaultPoolConfig returns a reasonable default pool configuration.
 
 <a name="PoolStats"></a>
-## type [PoolStats](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L458-L463>)
+## type [PoolStats](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/pool.go#L457-L462>)
 
 PoolStats provides statistics about the connection pool.
 
@@ -3157,7 +3123,7 @@ type Projection struct {
 ```
 
 <a name="Query"></a>
-## type [Query](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L15-L21>)
+## type [Query](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L14-L20>)
 
 Query provides a chainable, type\-safe API for constructing and executing TypeDB queries for a specific model type T.
 
@@ -3168,16 +3134,16 @@ type Query[T any] struct {
 ```
 
 <a name="Query[T].Aggregate"></a>
-### func \(\*Query\[T\]\) [Aggregate](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L588>)
+### func \(\*Query\[T\]\) [Aggregate](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/aggregate.go#L87>)
 
 ```go
 func (q *Query[T]) Aggregate(ctx context.Context, specs ...AggregateSpec) (map[string]float64, error)
 ```
 
-Aggregate runs multiple aggregations in one call and returns named results. Each spec produces a result keyed by "fn\_attr" \(e.g., "sum\_age", "mean\_score"\). All aggregations are computed in a single query using multiple reduce assignments.
+Aggregate runs multiple aggregations in one call and returns named results. Each spec produces a result keyed by "fn\_attr" \(for example, "sum\_age"\).
 
 <a name="Query[T].All"></a>
-### func \(\*Query\[T\]\) [All](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L77>)
+### func \(\*Query\[T\]\) [All](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L76>)
 
 ```go
 func (q *Query[T]) All(ctx context.Context) ([]*T, error)
@@ -3186,7 +3152,7 @@ func (q *Query[T]) All(ctx context.Context) ([]*T, error)
 All executes the query and returns all matching instances as a slice of pointers to T.
 
 <a name="Query[T].Avg"></a>
-### func \(\*Query\[T\]\) [Avg](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L480>)
+### func \(\*Query\[T\]\) [Avg](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/aggregate.go#L24>)
 
 ```go
 func (q *Query[T]) Avg(attr string) *AggregateQuery[T]
@@ -3195,7 +3161,7 @@ func (q *Query[T]) Avg(attr string) *AggregateQuery[T]
 Avg creates an aggregate query for the mean of an attribute.
 
 <a name="Query[T].Count"></a>
-### func \(\*Query\[T\]\) [Count](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L121>)
+### func \(\*Query\[T\]\) [Count](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L120>)
 
 ```go
 func (q *Query[T]) Count(ctx context.Context) (int64, error)
@@ -3204,7 +3170,7 @@ func (q *Query[T]) Count(ctx context.Context) (int64, error)
 Count returns the number of distinct instances matching the query filters. Instances matched multiple times \(e.g. via several values of a filtered multi\-valued attribute\) are counted once. Limit and Offset do not affect the count; only the query filters do.
 
 <a name="Query[T].Delete"></a>
-### func \(\*Query\[T\]\) [Delete](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L150>)
+### func \(\*Query\[T\]\) [Delete](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L149>)
 
 ```go
 func (q *Query[T]) Delete(ctx context.Context) (int64, error)
@@ -3213,7 +3179,7 @@ func (q *Query[T]) Delete(ctx context.Context) (int64, error)
 Delete removes all distinct instances that match the query filters and returns how many there were. When the Manager is bound to a transaction, the delete runs inside it and is committed by the transaction owner.
 
 <a name="Query[T].DeleteNoCount"></a>
-### func \(\*Query\[T\]\) [DeleteNoCount](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L167>)
+### func \(\*Query\[T\]\) [DeleteNoCount](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L166>)
 
 ```go
 func (q *Query[T]) DeleteNoCount(ctx context.Context) error
@@ -3222,7 +3188,7 @@ func (q *Query[T]) DeleteNoCount(ctx context.Context) error
 DeleteNoCount removes matching instances without querying the affected\-row count. It uses the same distinct\-entity selection as Delete.
 
 <a name="Query[T].Execute"></a>
-### func \(\*Query\[T\]\) [Execute](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L85>)
+### func \(\*Query\[T\]\) [Execute](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L84>)
 
 ```go
 func (q *Query[T]) Execute(ctx context.Context) ([]*T, error)
@@ -3240,7 +3206,7 @@ func (q *Query[T]) ExecuteProjected(ctx context.Context, spec Projection) ([]Pro
 ExecuteProjected runs a fluent read with selected attributes. It preserves the query's filters, order, offset, and limit. The result is not a model.
 
 <a name="Query[T].Exists"></a>
-### func \(\*Query\[T\]\) [Exists](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L62>)
+### func \(\*Query\[T\]\) [Exists](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L61>)
 
 ```go
 func (q *Query[T]) Exists(ctx context.Context) (bool, error)
@@ -3249,7 +3215,7 @@ func (q *Query[T]) Exists(ctx context.Context) (bool, error)
 Exists returns true if the query matches at least one instance in the database. Like Count, it considers all matching instances regardless of Limit and Offset.
 
 <a name="Query[T].Filter"></a>
-### func \(\*Query\[T\]\) [Filter](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L31>)
+### func \(\*Query\[T\]\) [Filter](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L30>)
 
 ```go
 func (q *Query[T]) Filter(filters ...Filter) *Query[T]
@@ -3258,7 +3224,7 @@ func (q *Query[T]) Filter(filters ...Filter) *Query[T]
 Filter adds one or more filtering conditions to the query. Multiple calls to Filter are combined using logical AND.
 
 <a name="Query[T].First"></a>
-### func \(\*Query\[T\]\) [First](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L102>)
+### func \(\*Query\[T\]\) [First](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L101>)
 
 ```go
 func (q *Query[T]) First(ctx context.Context) (*T, error)
@@ -3267,7 +3233,7 @@ func (q *Query[T]) First(ctx context.Context) (*T, error)
 First executes the query with a limit of 1 and returns the first result, or nil if none found. The builder itself is not modified, so a later All on the same query returns the full result set.
 
 <a name="Query[T].ForEach"></a>
-### func \(\*Query\[T\]\) [ForEach](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/each.go#L61>)
+### func \(\*Query\[T\]\) [ForEach](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/each.go#L51>)
 
 ```go
 func (q *Query[T]) ForEach(ctx context.Context, fn func(*T) error) error
@@ -3276,7 +3242,7 @@ func (q *Query[T]) ForEach(ctx context.Context, fn func(*T) error) error
 ForEach runs the fluent query and delivers one owned model per answer row. Filters, sorting, offset, and limit match Execute. Returning ErrStopIteration from fn ends the read without an error.
 
 <a name="Query[T].GroupBy"></a>
-### func \(\*Query\[T\]\) [GroupBy](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L664>)
+### func \(\*Query\[T\]\) [GroupBy](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/aggregate.go#L108>)
 
 ```go
 func (q *Query[T]) GroupBy(attr string) *GroupByQuery[T]
@@ -3285,7 +3251,7 @@ func (q *Query[T]) GroupBy(attr string) *GroupByQuery[T]
 GroupBy creates a grouped query for computing per\-group aggregates.
 
 <a name="Query[T].Limit"></a>
-### func \(\*Query\[T\]\) [Limit](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L49>)
+### func \(\*Query\[T\]\) [Limit](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L48>)
 
 ```go
 func (q *Query[T]) Limit(n int) *Query[T]
@@ -3294,7 +3260,7 @@ func (q *Query[T]) Limit(n int) *Query[T]
 Limit restricts the number of results returned by the query.
 
 <a name="Query[T].Max"></a>
-### func \(\*Query\[T\]\) [Max](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L490>)
+### func \(\*Query\[T\]\) [Max](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/aggregate.go#L34>)
 
 ```go
 func (q *Query[T]) Max(attr string) *AggregateQuery[T]
@@ -3303,7 +3269,7 @@ func (q *Query[T]) Max(attr string) *AggregateQuery[T]
 Max creates an aggregate query for the maximum of an attribute.
 
 <a name="Query[T].Median"></a>
-### func \(\*Query\[T\]\) [Median](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L495>)
+### func \(\*Query\[T\]\) [Median](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/aggregate.go#L39>)
 
 ```go
 func (q *Query[T]) Median(attr string) *AggregateQuery[T]
@@ -3312,7 +3278,7 @@ func (q *Query[T]) Median(attr string) *AggregateQuery[T]
 Median creates an aggregate query for the median of an attribute.
 
 <a name="Query[T].Min"></a>
-### func \(\*Query\[T\]\) [Min](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L485>)
+### func \(\*Query\[T\]\) [Min](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/aggregate.go#L29>)
 
 ```go
 func (q *Query[T]) Min(attr string) *AggregateQuery[T]
@@ -3321,7 +3287,7 @@ func (q *Query[T]) Min(attr string) *AggregateQuery[T]
 Min creates an aggregate query for the minimum of an attribute.
 
 <a name="Query[T].Offset"></a>
-### func \(\*Query\[T\]\) [Offset](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L55>)
+### func \(\*Query\[T\]\) [Offset](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L54>)
 
 ```go
 func (q *Query[T]) Offset(n int) *Query[T]
@@ -3330,7 +3296,7 @@ func (q *Query[T]) Offset(n int) *Query[T]
 Offset skips the first n results returned by the query.
 
 <a name="Query[T].OrderAsc"></a>
-### func \(\*Query\[T\]\) [OrderAsc](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L37>)
+### func \(\*Query\[T\]\) [OrderAsc](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L36>)
 
 ```go
 func (q *Query[T]) OrderAsc(attr string) *Query[T]
@@ -3339,7 +3305,7 @@ func (q *Query[T]) OrderAsc(attr string) *Query[T]
 OrderAsc adds an ascending sort order on the specified attribute.
 
 <a name="Query[T].OrderDesc"></a>
-### func \(\*Query\[T\]\) [OrderDesc](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L43>)
+### func \(\*Query\[T\]\) [OrderDesc](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L42>)
 
 ```go
 func (q *Query[T]) OrderDesc(attr string) *Query[T]
@@ -3348,7 +3314,7 @@ func (q *Query[T]) OrderDesc(attr string) *Query[T]
 OrderDesc adds a descending sort order on the specified attribute.
 
 <a name="Query[T].Std"></a>
-### func \(\*Query\[T\]\) [Std](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L500>)
+### func \(\*Query\[T\]\) [Std](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/aggregate.go#L44>)
 
 ```go
 func (q *Query[T]) Std(attr string) *AggregateQuery[T]
@@ -3357,7 +3323,7 @@ func (q *Query[T]) Std(attr string) *AggregateQuery[T]
 Std creates an aggregate query for the standard deviation of an attribute.
 
 <a name="Query[T].Sum"></a>
-### func \(\*Query\[T\]\) [Sum](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L475>)
+### func \(\*Query\[T\]\) [Sum](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/aggregate.go#L19>)
 
 ```go
 func (q *Query[T]) Sum(attr string) *AggregateQuery[T]
@@ -3366,7 +3332,7 @@ func (q *Query[T]) Sum(attr string) *AggregateQuery[T]
 Sum creates an aggregate query for the sum of an attribute.
 
 <a name="Query[T].Update"></a>
-### func \(\*Query\[T\]\) [Update](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L396>)
+### func \(\*Query\[T\]\) [Update](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L392>)
 
 ```go
 func (q *Query[T]) Update(ctx context.Context, updates map[string]any) (int64, error)
@@ -3375,7 +3341,7 @@ func (q *Query[T]) Update(ctx context.Context, updates map[string]any) (int64, e
 Update performs a bulk attribute update on all matching instances. Keys in the updates map are TypeDB attribute names; values are the new values. Returns the number of distinct instances updated. When the Manager is bound to a transaction, the update runs inside it and is committed by its owner.
 
 <a name="Query[T].UpdateNoCount"></a>
-### func \(\*Query\[T\]\) [UpdateNoCount](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L415>)
+### func \(\*Query\[T\]\) [UpdateNoCount](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L411>)
 
 ```go
 func (q *Query[T]) UpdateNoCount(ctx context.Context, updates map[string]any) error
@@ -3384,7 +3350,7 @@ func (q *Query[T]) UpdateNoCount(ctx context.Context, updates map[string]any) er
 UpdateNoCount applies the same bulk attribute mutation as Update but does not query or return an affected\-row count. An empty updates map is a no\-op.
 
 <a name="Query[T].UpdateWith"></a>
-### func \(\*Query\[T\]\) [UpdateWith](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L352>)
+### func \(\*Query\[T\]\) [UpdateWith](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L348>)
 
 ```go
 func (q *Query[T]) UpdateWith(ctx context.Context, fn func(*T)) ([]*T, error)
@@ -3393,13 +3359,13 @@ func (q *Query[T]) UpdateWith(ctx context.Context, fn func(*T)) ([]*T, error)
 UpdateWith fetches all matching instances, applies fn to each in fetch order, then persists the updates. Compatible scalar updates are batched. The fetch and update are performed within a single write transaction for atomicity. When the Manager is bound to a transaction, that transaction is reused and committed by its owner.
 
 <a name="Query[T].Variance"></a>
-### func \(\*Query\[T\]\) [Variance](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/query.go#L505>)
+### func \(\*Query\[T\]\) [Variance](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/aggregate.go#L49>)
 
 ```go
 func (q *Query[T]) Variance(attr string) *AggregateQuery[T]
 ```
 
-Variance creates an aggregate query for the variance of an attribute.
+Variance creates an aggregate query for the sample variance of an attribute.
 
 <a name="RangeFilter"></a>
 ## type [RangeFilter](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/filter.go#L278-L283>)
@@ -3447,7 +3413,7 @@ func (f *RegexFilter) Validate() error
 Validate reports an invalid attribute name.
 
 <a name="Registry"></a>
-## type [Registry](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L21-L26>)
+## type [Registry](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/registry.go#L20-L25>)
 
 Registry maintains a mapping between Go struct types and TypeDB model metadata. It is used to look up schema information during query generation and hydration.
 
@@ -3458,7 +3424,7 @@ type Registry struct {
 ```
 
 <a name="RelatesChange"></a>
-## type [RelatesChange](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L82-L86>)
+## type [RelatesChange](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L81-L85>)
 
 RelatesChange describes a role to be added to a relation type.
 
@@ -3471,7 +3437,7 @@ type RelatesChange struct {
 ```
 
 <a name="Relation"></a>
-## type [Relation](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/relation.go#L7-L15>)
+## type [Relation](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/relation.go#L6-L14>)
 
 Relation is the marker interface for TypeDB relation types. Structs that represent TypeDB relations must satisfy this interface, typically by embedding the BaseRelation type.
 
@@ -3489,7 +3455,7 @@ type Relation interface {
 ```
 
 <a name="RemoveAttribute"></a>
-## type [RemoveAttribute](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L130-L132>)
+## type [RemoveAttribute](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L129-L131>)
 
 RemoveAttribute removes an attribute type.
 
@@ -3500,7 +3466,7 @@ type RemoveAttribute struct {
 ```
 
 <a name="RemoveAttribute.IsDestructive"></a>
-### func \(RemoveAttribute\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L136>)
+### func \(RemoveAttribute\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L135>)
 
 ```go
 func (op RemoveAttribute) IsDestructive() bool
@@ -3509,7 +3475,7 @@ func (op RemoveAttribute) IsDestructive() bool
 
 
 <a name="RemoveAttribute.IsReversible"></a>
-### func \(RemoveAttribute\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L135>)
+### func \(RemoveAttribute\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L134>)
 
 ```go
 func (op RemoveAttribute) IsReversible() bool
@@ -3518,7 +3484,7 @@ func (op RemoveAttribute) IsReversible() bool
 
 
 <a name="RemoveAttribute.RollbackTypeQL"></a>
-### func \(RemoveAttribute\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L137>)
+### func \(RemoveAttribute\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L136>)
 
 ```go
 func (op RemoveAttribute) RollbackTypeQL() string
@@ -3527,7 +3493,7 @@ func (op RemoveAttribute) RollbackTypeQL() string
 
 
 <a name="RemoveAttribute.ToTypeQL"></a>
-### func \(RemoveAttribute\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L134>)
+### func \(RemoveAttribute\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L133>)
 
 ```go
 func (op RemoveAttribute) ToTypeQL() string
@@ -3536,7 +3502,7 @@ func (op RemoveAttribute) ToTypeQL() string
 
 
 <a name="RemoveEntity"></a>
-## type [RemoveEntity](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L140-L142>)
+## type [RemoveEntity](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L139-L141>)
 
 RemoveEntity removes an entity type.
 
@@ -3547,7 +3513,7 @@ type RemoveEntity struct {
 ```
 
 <a name="RemoveEntity.IsDestructive"></a>
-### func \(RemoveEntity\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L146>)
+### func \(RemoveEntity\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L145>)
 
 ```go
 func (op RemoveEntity) IsDestructive() bool
@@ -3556,7 +3522,7 @@ func (op RemoveEntity) IsDestructive() bool
 
 
 <a name="RemoveEntity.IsReversible"></a>
-### func \(RemoveEntity\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L145>)
+### func \(RemoveEntity\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L144>)
 
 ```go
 func (op RemoveEntity) IsReversible() bool
@@ -3565,7 +3531,7 @@ func (op RemoveEntity) IsReversible() bool
 
 
 <a name="RemoveEntity.RollbackTypeQL"></a>
-### func \(RemoveEntity\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L147>)
+### func \(RemoveEntity\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L146>)
 
 ```go
 func (op RemoveEntity) RollbackTypeQL() string
@@ -3574,7 +3540,7 @@ func (op RemoveEntity) RollbackTypeQL() string
 
 
 <a name="RemoveEntity.ToTypeQL"></a>
-### func \(RemoveEntity\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L144>)
+### func \(RemoveEntity\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L143>)
 
 ```go
 func (op RemoveEntity) ToTypeQL() string
@@ -3583,7 +3549,7 @@ func (op RemoveEntity) ToTypeQL() string
 
 
 <a name="RemoveOwnership"></a>
-## type [RemoveOwnership](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L160-L163>)
+## type [RemoveOwnership](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L159-L162>)
 
 RemoveOwnership removes an owns clause from a type.
 
@@ -3595,7 +3561,7 @@ type RemoveOwnership struct {
 ```
 
 <a name="RemoveOwnership.IsDestructive"></a>
-### func \(RemoveOwnership\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L169>)
+### func \(RemoveOwnership\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L168>)
 
 ```go
 func (op RemoveOwnership) IsDestructive() bool
@@ -3604,7 +3570,7 @@ func (op RemoveOwnership) IsDestructive() bool
 
 
 <a name="RemoveOwnership.IsReversible"></a>
-### func \(RemoveOwnership\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L168>)
+### func \(RemoveOwnership\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L167>)
 
 ```go
 func (op RemoveOwnership) IsReversible() bool
@@ -3613,7 +3579,7 @@ func (op RemoveOwnership) IsReversible() bool
 
 
 <a name="RemoveOwnership.RollbackTypeQL"></a>
-### func \(RemoveOwnership\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L170>)
+### func \(RemoveOwnership\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L169>)
 
 ```go
 func (op RemoveOwnership) RollbackTypeQL() string
@@ -3622,7 +3588,7 @@ func (op RemoveOwnership) RollbackTypeQL() string
 
 
 <a name="RemoveOwnership.ToTypeQL"></a>
-### func \(RemoveOwnership\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L165>)
+### func \(RemoveOwnership\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L164>)
 
 ```go
 func (op RemoveOwnership) ToTypeQL() string
@@ -3631,7 +3597,7 @@ func (op RemoveOwnership) ToTypeQL() string
 
 
 <a name="RemoveRelation"></a>
-## type [RemoveRelation](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L150-L152>)
+## type [RemoveRelation](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L149-L151>)
 
 RemoveRelation removes a relation type.
 
@@ -3642,7 +3608,7 @@ type RemoveRelation struct {
 ```
 
 <a name="RemoveRelation.IsDestructive"></a>
-### func \(RemoveRelation\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L156>)
+### func \(RemoveRelation\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L155>)
 
 ```go
 func (op RemoveRelation) IsDestructive() bool
@@ -3651,7 +3617,7 @@ func (op RemoveRelation) IsDestructive() bool
 
 
 <a name="RemoveRelation.IsReversible"></a>
-### func \(RemoveRelation\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L155>)
+### func \(RemoveRelation\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L154>)
 
 ```go
 func (op RemoveRelation) IsReversible() bool
@@ -3660,7 +3626,7 @@ func (op RemoveRelation) IsReversible() bool
 
 
 <a name="RemoveRelation.RollbackTypeQL"></a>
-### func \(RemoveRelation\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L157>)
+### func \(RemoveRelation\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L156>)
 
 ```go
 func (op RemoveRelation) RollbackTypeQL() string
@@ -3669,7 +3635,7 @@ func (op RemoveRelation) RollbackTypeQL() string
 
 
 <a name="RemoveRelation.ToTypeQL"></a>
-### func \(RemoveRelation\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L154>)
+### func \(RemoveRelation\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L153>)
 
 ```go
 func (op RemoveRelation) ToTypeQL() string
@@ -3678,7 +3644,7 @@ func (op RemoveRelation) ToTypeQL() string
 
 
 <a name="RemoveRole"></a>
-## type [RemoveRole](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L173-L176>)
+## type [RemoveRole](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L172-L175>)
 
 RemoveRole removes a relates clause from a relation type.
 
@@ -3690,7 +3656,7 @@ type RemoveRole struct {
 ```
 
 <a name="RemoveRole.IsDestructive"></a>
-### func \(RemoveRole\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L182>)
+### func \(RemoveRole\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L181>)
 
 ```go
 func (op RemoveRole) IsDestructive() bool
@@ -3699,7 +3665,7 @@ func (op RemoveRole) IsDestructive() bool
 
 
 <a name="RemoveRole.IsReversible"></a>
-### func \(RemoveRole\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L181>)
+### func \(RemoveRole\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L180>)
 
 ```go
 func (op RemoveRole) IsReversible() bool
@@ -3708,7 +3674,7 @@ func (op RemoveRole) IsReversible() bool
 
 
 <a name="RemoveRole.RollbackTypeQL"></a>
-### func \(RemoveRole\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L183>)
+### func \(RemoveRole\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L182>)
 
 ```go
 func (op RemoveRole) RollbackTypeQL() string
@@ -3717,7 +3683,7 @@ func (op RemoveRole) RollbackTypeQL() string
 
 
 <a name="RemoveRole.ToTypeQL"></a>
-### func \(RemoveRole\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L178>)
+### func \(RemoveRole\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L177>)
 
 ```go
 func (op RemoveRole) ToTypeQL() string
@@ -3726,7 +3692,7 @@ func (op RemoveRole) ToTypeQL() string
 
 
 <a name="RemoveRolePlayer"></a>
-## type [RemoveRolePlayer](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L204-L208>)
+## type [RemoveRolePlayer](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L203-L207>)
 
 RemoveRolePlayer removes a plays clause from an entity type.
 
@@ -3739,7 +3705,7 @@ type RemoveRolePlayer struct {
 ```
 
 <a name="RemoveRolePlayer.IsDestructive"></a>
-### func \(RemoveRolePlayer\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L214>)
+### func \(RemoveRolePlayer\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L213>)
 
 ```go
 func (op RemoveRolePlayer) IsDestructive() bool
@@ -3748,7 +3714,7 @@ func (op RemoveRolePlayer) IsDestructive() bool
 
 
 <a name="RemoveRolePlayer.IsReversible"></a>
-### func \(RemoveRolePlayer\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L213>)
+### func \(RemoveRolePlayer\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L212>)
 
 ```go
 func (op RemoveRolePlayer) IsReversible() bool
@@ -3757,7 +3723,7 @@ func (op RemoveRolePlayer) IsReversible() bool
 
 
 <a name="RemoveRolePlayer.RollbackTypeQL"></a>
-### func \(RemoveRolePlayer\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L215>)
+### func \(RemoveRolePlayer\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L214>)
 
 ```go
 func (op RemoveRolePlayer) RollbackTypeQL() string
@@ -3766,7 +3732,7 @@ func (op RemoveRolePlayer) RollbackTypeQL() string
 
 
 <a name="RemoveRolePlayer.ToTypeQL"></a>
-### func \(RemoveRolePlayer\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L210>)
+### func \(RemoveRolePlayer\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L209>)
 
 ```go
 func (op RemoveRolePlayer) ToTypeQL() string
@@ -3775,7 +3741,7 @@ func (op RemoveRolePlayer) ToTypeQL() string
 
 
 <a name="RenameOperation"></a>
-## type [RenameOperation](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L259-L264>)
+## type [RenameOperation](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L258-L263>)
 
 RenameOperation is a native TypeDB type or role rename.
 
@@ -3788,7 +3754,7 @@ type RenameOperation struct {
 ```
 
 <a name="RenameAttributeType"></a>
-### func [RenameAttributeType](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L277>)
+### func [RenameAttributeType](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L276>)
 
 ```go
 func RenameAttributeType(oldName, newName string) RenameOperation
@@ -3797,7 +3763,7 @@ func RenameAttributeType(oldName, newName string) RenameOperation
 RenameAttributeType creates a native attribute\-type rename operation.
 
 <a name="RenameEntity"></a>
-### func [RenameEntity](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L267>)
+### func [RenameEntity](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L266>)
 
 ```go
 func RenameEntity(oldName, newName string) RenameOperation
@@ -3806,7 +3772,7 @@ func RenameEntity(oldName, newName string) RenameOperation
 RenameEntity creates a native entity\-type rename operation.
 
 <a name="RenameRelation"></a>
-### func [RenameRelation](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L272>)
+### func [RenameRelation](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L271>)
 
 ```go
 func RenameRelation(oldName, newName string) RenameOperation
@@ -3815,7 +3781,7 @@ func RenameRelation(oldName, newName string) RenameOperation
 RenameRelation creates a native relation\-type rename operation.
 
 <a name="RenameRole"></a>
-### func [RenameRole](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L282>)
+### func [RenameRole](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L281>)
 
 ```go
 func RenameRole(relation, oldName, newName string) RenameOperation
@@ -3824,7 +3790,7 @@ func RenameRole(relation, oldName, newName string) RenameOperation
 RenameRole creates a native role rename in the specified relation scope.
 
 <a name="RenameOperation.IsDestructive"></a>
-### func \(RenameOperation\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L313>)
+### func \(RenameOperation\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L312>)
 
 ```go
 func (RenameOperation) IsDestructive() bool
@@ -3833,7 +3799,7 @@ func (RenameOperation) IsDestructive() bool
 IsDestructive reports whether the operation removes schema objects or data.
 
 <a name="RenameOperation.IsReversible"></a>
-### func \(RenameOperation\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L308>)
+### func \(RenameOperation\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L307>)
 
 ```go
 func (op RenameOperation) IsReversible() bool
@@ -3842,7 +3808,7 @@ func (op RenameOperation) IsReversible() bool
 IsReversible reports whether the operation has a rollback statement.
 
 <a name="RenameOperation.RollbackTypeQL"></a>
-### func \(RenameOperation\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L318>)
+### func \(RenameOperation\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L317>)
 
 ```go
 func (op RenameOperation) RollbackTypeQL() string
@@ -3851,7 +3817,7 @@ func (op RenameOperation) RollbackTypeQL() string
 RollbackTypeQL returns the native TypeQL statement that restores the old label.
 
 <a name="RenameOperation.ToTypeQL"></a>
-### func \(RenameOperation\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L292>)
+### func \(RenameOperation\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L291>)
 
 ```go
 func (op RenameOperation) ToTypeQL() string
@@ -3860,7 +3826,7 @@ func (op RenameOperation) ToTypeQL() string
 ToTypeQL returns the native TypeQL rename statement.
 
 <a name="ReservedWordError"></a>
-## type [ReservedWordError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L52-L55>)
+## type [ReservedWordError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L51-L54>)
 
 ReservedWordError is returned when a TypeQL reserved keyword is used as a name for a type, attribute, or role.
 
@@ -3872,7 +3838,7 @@ type ReservedWordError struct {
 ```
 
 <a name="ReservedWordError.Error"></a>
-### func \(\*ReservedWordError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L58>)
+### func \(\*ReservedWordError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L57>)
 
 ```go
 func (e *ReservedWordError) Error() string
@@ -3881,7 +3847,7 @@ func (e *ReservedWordError) Error() string
 Error returns the error message for ReservedWordError.
 
 <a name="RoleInfo"></a>
-## type [RoleInfo](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/relation.go#L44-L56>)
+## type [RoleInfo](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/relation.go#L43-L55>)
 
 RoleInfo contains metadata about a role player in a relation model, defining how a struct field maps to a TypeDB role.
 
@@ -3923,7 +3889,7 @@ func (f *RolePlayerFilter) Validate() error
 Validate reports an invalid role name and recursively validates the inner filter.
 
 <a name="RunTypeQL"></a>
-## type [RunTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L339-L342>)
+## type [RunTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L338-L341>)
 
 RunTypeQL executes arbitrary TypeQL as a migration step. Provide Up for the forward migration and optionally Down for rollback.
 
@@ -3935,7 +3901,7 @@ type RunTypeQL struct {
 ```
 
 <a name="RunTypeQL.IsDestructive"></a>
-### func \(RunTypeQL\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L346>)
+### func \(RunTypeQL\) [IsDestructive](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L345>)
 
 ```go
 func (op RunTypeQL) IsDestructive() bool
@@ -3944,7 +3910,7 @@ func (op RunTypeQL) IsDestructive() bool
 
 
 <a name="RunTypeQL.IsReversible"></a>
-### func \(RunTypeQL\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L345>)
+### func \(RunTypeQL\) [IsReversible](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L344>)
 
 ```go
 func (op RunTypeQL) IsReversible() bool
@@ -3953,7 +3919,7 @@ func (op RunTypeQL) IsReversible() bool
 
 
 <a name="RunTypeQL.RollbackTypeQL"></a>
-### func \(RunTypeQL\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L347>)
+### func \(RunTypeQL\) [RollbackTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L346>)
 
 ```go
 func (op RunTypeQL) RollbackTypeQL() string
@@ -3962,7 +3928,7 @@ func (op RunTypeQL) RollbackTypeQL() string
 
 
 <a name="RunTypeQL.ToTypeQL"></a>
-### func \(RunTypeQL\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L344>)
+### func \(RunTypeQL\) [ToTypeQL](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L343>)
 
 ```go
 func (op RunTypeQL) ToTypeQL() string
@@ -3971,7 +3937,7 @@ func (op RunTypeQL) ToTypeQL() string
 
 
 <a name="SchemaAnnotated"></a>
-## type [SchemaAnnotated](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L297-L299>)
+## type [SchemaAnnotated](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L296-L298>)
 
 SchemaAnnotated can be implemented by a model to emit type\-level TypeDB @meta annotations during schema generation.
 
@@ -3982,7 +3948,7 @@ type SchemaAnnotated interface {
 ```
 
 <a name="SchemaConflictError"></a>
-## type [SchemaConflictError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L77-L80>)
+## type [SchemaConflictError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L76-L79>)
 
 SchemaConflictError is returned when a proposed schema migration conflicts with the existing database schema in a non\-recoverable way.
 
@@ -3994,7 +3960,7 @@ type SchemaConflictError struct {
 ```
 
 <a name="SchemaConflictError.Error"></a>
-### func \(\*SchemaConflictError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L83>)
+### func \(\*SchemaConflictError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L82>)
 
 ```go
 func (e *SchemaConflictError) Error() string
@@ -4003,7 +3969,7 @@ func (e *SchemaConflictError) Error() string
 Error returns the error message for SchemaConflictError.
 
 <a name="SchemaDiff"></a>
-## type [SchemaDiff](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L31-L61>)
+## type [SchemaDiff](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L30-L60>)
 
 SchemaDiff represents the calculated differences between the schema defined by Go structs and the current schema in the TypeDB database.
 
@@ -4042,7 +4008,7 @@ type SchemaDiff struct {
 ```
 
 <a name="DiffSchema"></a>
-### func [DiffSchema](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L203>)
+### func [DiffSchema](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L202>)
 
 ```go
 func DiffSchema(desired *tqlgen.ParsedSchema, current *tqlgen.ParsedSchema) *SchemaDiff
@@ -4053,7 +4019,7 @@ DiffSchema compares two parsed schemas and returns a SchemaDiff representing the
 Beyond presence/absence, DiffSchema compares attribute value types, owns annotations \(@key, @unique, @card\), plays clauses, supertypes, and abstractness. Changes it cannot apply automatically are reported in Unsupported rather than silently dropped \(issue \#56\). go\-typeql's internal migration\-tracking types are never reported as removals \(issue \#58\).
 
 <a name="DiffSchemaFromRegistry"></a>
-### func [DiffSchemaFromRegistry](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L444>)
+### func [DiffSchemaFromRegistry](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L443>)
 
 ```go
 func DiffSchemaFromRegistry(currentDB *tqlgen.ParsedSchema) *SchemaDiff
@@ -4062,7 +4028,7 @@ func DiffSchemaFromRegistry(currentDB *tqlgen.ParsedSchema) *SchemaDiff
 DiffSchemaFromRegistry compares the currently registered Go models against the provided database schema.
 
 <a name="Migrate"></a>
-### func [Migrate](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L543>)
+### func [Migrate](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L542>)
 
 ```go
 func Migrate(ctx context.Context, db *Database) (*SchemaDiff, error)
@@ -4071,7 +4037,7 @@ func Migrate(ctx context.Context, db *Database) (*SchemaDiff, error)
 Migrate performs a schema migration by fetching the current database schema, comparing it with registered Go models, and applying any necessary additive changes.
 
 <a name="MigrateFromSchema"></a>
-### func [MigrateFromSchema](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L554>)
+### func [MigrateFromSchema](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L553>)
 
 ```go
 func MigrateFromSchema(ctx context.Context, db *Database, currentSchemaStr string) (*SchemaDiff, error)
@@ -4080,7 +4046,7 @@ func MigrateFromSchema(ctx context.Context, db *Database, currentSchemaStr strin
 MigrateFromSchema performs a schema migration using the provided schema string, comparing it with registered Go models, and applying any necessary additive changes atomically in a single schema transaction.
 
 <a name="MigrateWithState"></a>
-### func [MigrateWithState](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L178>)
+### func [MigrateWithState](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L181>)
 
 ```go
 func MigrateWithState(ctx context.Context, db *Database) (*SchemaDiff, error)
@@ -4089,7 +4055,7 @@ func MigrateWithState(ctx context.Context, db *Database) (*SchemaDiff, error)
 MigrateWithState performs a migration while tracking progress in the database. It fetches the current schema automatically and ensures that identical migrations are not applied more than once.
 
 <a name="MigrateWithStateFromSchema"></a>
-### func [MigrateWithStateFromSchema](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L195>)
+### func [MigrateWithStateFromSchema](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_state.go#L198>)
 
 ```go
 func MigrateWithStateFromSchema(ctx context.Context, db *Database, currentSchemaStr string) (*SchemaDiff, error)
@@ -4100,7 +4066,7 @@ MigrateWithStateFromSchema performs a migration using the provided schema string
 The migration's statements and its tracking record are committed atomically in a single schema transaction \(TypeDB 3.x schema transactions accept data writes\): either the schema changes and the record all land, or none do \(issue \#55\). Diffs with nothing executable — including removal\-only diffs, which the additive path never applies — are not recorded.
 
 <a name="SyncSchema"></a>
-### func [SyncSchema](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L671>)
+### func [SyncSchema](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L670>)
 
 ```go
 func SyncSchema(ctx context.Context, db *Database, opts ...SyncSchemaOption) (*SchemaDiff, error)
@@ -4109,7 +4075,7 @@ func SyncSchema(ctx context.Context, db *Database, opts ...SyncSchemaOption) (*S
 SyncSchema performs a one\-shot schema synchronization: introspect current DB schema, diff against registered Go models, and apply the changes atomically in a single schema transaction. Use WithForce\(\) to also apply destructive changes \(removals\) — preview them first with PlanSchema. Use WithSkipIfExists\(\) to only apply when the database has no user\-defined schema yet.
 
 <a name="SchemaDiff.BreakingChanges"></a>
-### func \(\*SchemaDiff\) [BreakingChanges](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L359>)
+### func \(\*SchemaDiff\) [BreakingChanges](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L358>)
 
 ```go
 func (d *SchemaDiff) BreakingChanges() []BreakingChange
@@ -4118,7 +4084,7 @@ func (d *SchemaDiff) BreakingChanges() []BreakingChange
 BreakingChanges analyzes the diff for changes that could cause data loss, including detected changes that cannot be applied automatically \(see SchemaDiff.Unsupported\).
 
 <a name="SchemaDiff.DestructiveOperations"></a>
-### func \(\*SchemaDiff\) [DestructiveOperations](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L443>)
+### func \(\*SchemaDiff\) [DestructiveOperations](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L442>)
 
 ```go
 func (d *SchemaDiff) DestructiveOperations() []Operation
@@ -4127,7 +4093,7 @@ func (d *SchemaDiff) DestructiveOperations() []Operation
 DestructiveOperations returns operations that remove schema elements. These are only generated when explicitly requested.
 
 <a name="SchemaDiff.GenerateMigration"></a>
-### func \(\*SchemaDiff\) [GenerateMigration](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L179>)
+### func \(\*SchemaDiff\) [GenerateMigration](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L178>)
 
 ```go
 func (d *SchemaDiff) GenerateMigration() []string
@@ -4136,7 +4102,7 @@ func (d *SchemaDiff) GenerateMigration() []string
 GenerateMigration produces the additive TypeQL statements \(define and redefine\) required to reconcile the database schema with the Go models. Statements are returned individually for review; execution should go through Plan, which batches them into atomic queries.
 
 <a name="SchemaDiff.GenerateMigrationWithOpts"></a>
-### func \(\*SchemaDiff\) [GenerateMigrationWithOpts](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L480>)
+### func \(\*SchemaDiff\) [GenerateMigrationWithOpts](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L479>)
 
 ```go
 func (d *SchemaDiff) GenerateMigrationWithOpts(opts ...MigrateOption) []string
@@ -4145,7 +4111,7 @@ func (d *SchemaDiff) GenerateMigrationWithOpts(opts ...MigrateOption) []string
 GenerateMigrationWithOpts produces TypeQL statements to apply the diff. With WithDestructive\(\), also generates undefine statements for removals.
 
 <a name="SchemaDiff.HasBreakingChanges"></a>
-### func \(\*SchemaDiff\) [HasBreakingChanges](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L392>)
+### func \(\*SchemaDiff\) [HasBreakingChanges](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L391>)
 
 ```go
 func (d *SchemaDiff) HasBreakingChanges() bool
@@ -4154,7 +4120,7 @@ func (d *SchemaDiff) HasBreakingChanges() bool
 HasBreakingChanges returns true if the diff contains any breaking changes.
 
 <a name="SchemaDiff.IsEmpty"></a>
-### func \(\*SchemaDiff\) [IsEmpty](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L162>)
+### func \(\*SchemaDiff\) [IsEmpty](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L161>)
 
 ```go
 func (d *SchemaDiff) IsEmpty() bool
@@ -4163,7 +4129,7 @@ func (d *SchemaDiff) IsEmpty() bool
 IsEmpty returns true if the diff contains no applicable schema changes. Unsupported changes are not counted — they cannot be applied automatically — but they still surface through Summary, BreakingChanges, and HasBreakingChanges.
 
 <a name="SchemaDiff.Operations"></a>
-### func \(\*SchemaDiff\) [Operations](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L400>)
+### func \(\*SchemaDiff\) [Operations](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate_ops.go#L399>)
 
 ```go
 func (d *SchemaDiff) Operations() []Operation
@@ -4172,7 +4138,7 @@ func (d *SchemaDiff) Operations() []Operation
 Operations converts the diff into a list of discrete, ordered operations.
 
 <a name="SchemaDiff.Plan"></a>
-### func \(\*SchemaDiff\) [Plan](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L476>)
+### func \(\*SchemaDiff\) [Plan](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L475>)
 
 ```go
 func (d *SchemaDiff) Plan(opts ...MigrateOption) *MigrationPlan
@@ -4181,7 +4147,7 @@ func (d *SchemaDiff) Plan(opts ...MigrateOption) *MigrationPlan
 Plan converts the diff into an executable migration plan. By default only additive changes \(define/redefine\) are included; pass WithDestructive\(\) to also include the undefine block for removals.
 
 <a name="SchemaDiff.Summary"></a>
-### func \(\*SchemaDiff\) [Summary](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L106>)
+### func \(\*SchemaDiff\) [Summary](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L105>)
 
 ```go
 func (d *SchemaDiff) Summary() string
@@ -4190,7 +4156,7 @@ func (d *SchemaDiff) Summary() string
 Summary returns a human\-readable description of the changes in the diff.
 
 <a name="SchemaDocumented"></a>
-## type [SchemaDocumented](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L283-L285>)
+## type [SchemaDocumented](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/model.go#L282-L284>)
 
 SchemaDocumented can be implemented by a model to emit a type\-level TypeDB @doc annotation during schema generation.
 
@@ -4201,7 +4167,7 @@ type SchemaDocumented interface {
 ```
 
 <a name="SchemaValidationError"></a>
-## type [SchemaValidationError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L65-L68>)
+## type [SchemaValidationError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L64-L67>)
 
 SchemaValidationError is returned when the registered Go models do not align with the expected TypeDB schema patterns.
 
@@ -4213,7 +4179,7 @@ type SchemaValidationError struct {
 ```
 
 <a name="SchemaValidationError.Error"></a>
-### func \(\*SchemaValidationError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L71>)
+### func \(\*SchemaValidationError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/errors.go#L70>)
 
 ```go
 func (e *SchemaValidationError) Error() string
@@ -4222,7 +4188,7 @@ func (e *SchemaValidationError) Error() string
 Error returns the error message for SchemaValidationError.
 
 <a name="SeqMigrationError"></a>
-## type [SeqMigrationError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L43-L46>)
+## type [SeqMigrationError](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L42-L45>)
 
 SeqMigrationError is returned when a sequential migration fails.
 
@@ -4234,7 +4200,7 @@ type SeqMigrationError struct {
 ```
 
 <a name="SeqMigrationError.Error"></a>
-### func \(\*SeqMigrationError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L49>)
+### func \(\*SeqMigrationError\) [Error](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L48>)
 
 ```go
 func (e *SeqMigrationError) Error() string
@@ -4243,7 +4209,7 @@ func (e *SeqMigrationError) Error() string
 Error returns the error message.
 
 <a name="SeqMigrationError.Unwrap"></a>
-### func \(\*SeqMigrationError\) [Unwrap](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L54>)
+### func \(\*SeqMigrationError\) [Unwrap](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L53>)
 
 ```go
 func (e *SeqMigrationError) Unwrap() error
@@ -4252,7 +4218,7 @@ func (e *SeqMigrationError) Unwrap() error
 Unwrap returns the underlying cause.
 
 <a name="SeqMigrationInfo"></a>
-## type [SeqMigrationInfo](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L36-L40>)
+## type [SeqMigrationInfo](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L35-L39>)
 
 SeqMigrationInfo describes the status of a single migration.
 
@@ -4265,7 +4231,7 @@ type SeqMigrationInfo struct {
 ```
 
 <a name="SeqMigrationStatus"></a>
-### func [SeqMigrationStatus](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L533>)
+### func [SeqMigrationStatus](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L532>)
 
 ```go
 func SeqMigrationStatus(ctx context.Context, db *Database, migrations []SequentialMigration) ([]SeqMigrationInfo, error)
@@ -4274,7 +4240,7 @@ func SeqMigrationStatus(ctx context.Context, db *Database, migrations []Sequenti
 SeqMigrationStatus returns the status of all provided migrations.
 
 <a name="SeqMigrationOption"></a>
-## type [SeqMigrationOption](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L73>)
+## type [SeqMigrationOption](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L72>)
 
 SeqMigrationOption configures RunSequentialMigrations.
 
@@ -4283,7 +4249,7 @@ type SeqMigrationOption func(*seqMigrationOptions)
 ```
 
 <a name="WithSeqDryRun"></a>
-### func [WithSeqDryRun](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L76>)
+### func [WithSeqDryRun](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L75>)
 
 ```go
 func WithSeqDryRun() SeqMigrationOption
@@ -4292,7 +4258,7 @@ func WithSeqDryRun() SeqMigrationOption
 WithSeqDryRun enables dry\-run mode: validates and returns pending migrations without executing.
 
 <a name="WithSeqLogger"></a>
-### func [WithSeqLogger](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L90>)
+### func [WithSeqLogger](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L89>)
 
 ```go
 func WithSeqLogger(fn func(string)) SeqMigrationOption
@@ -4301,7 +4267,7 @@ func WithSeqLogger(fn func(string)) SeqMigrationOption
 WithSeqLogger sets a callback for migration progress messages.
 
 <a name="WithSeqTarget"></a>
-### func [WithSeqTarget](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L85>)
+### func [WithSeqTarget](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L84>)
 
 ```go
 func WithSeqTarget(name string) SeqMigrationOption
@@ -4310,7 +4276,7 @@ func WithSeqTarget(name string) SeqMigrationOption
 WithSeqTarget stops migration after applying the named migration. If no migration in the set has that name, RunSequentialMigrations and StampSequentialMigrations return an error instead of silently running everything. If the target is already applied, only pending migrations ordered before it are applied — nothing after the target ever runs.
 
 <a name="SeqValidationIssue"></a>
-## type [SeqValidationIssue](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L59-L63>)
+## type [SeqValidationIssue](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L58-L62>)
 
 SeqValidationIssue describes a problem found during migration validation.
 
@@ -4323,7 +4289,7 @@ type SeqValidationIssue struct {
 ```
 
 <a name="ValidateSequentialMigrations"></a>
-### func [ValidateSequentialMigrations](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L217>)
+### func [ValidateSequentialMigrations](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L216>)
 
 ```go
 func ValidateSequentialMigrations(migrations []SequentialMigration) []SeqValidationIssue
@@ -4332,7 +4298,7 @@ func ValidateSequentialMigrations(migrations []SequentialMigration) []SeqValidat
 ValidateSequentialMigrations checks migrations for structural issues without touching the database.
 
 <a name="SequentialMigration"></a>
-## type [SequentialMigration](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L19-L33>)
+## type [SequentialMigration](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L18-L32>)
 
 SequentialMigration represents a single named migration with Up and optional Down functions.
 
@@ -4355,7 +4321,7 @@ type SequentialMigration struct {
 ```
 
 <a name="RenameMigration"></a>
-### func [RenameMigration](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L162>)
+### func [RenameMigration](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L161>)
 
 ```go
 func RenameMigration(name string, renames ...RenameOperation) (SequentialMigration, error)
@@ -4364,7 +4330,7 @@ func RenameMigration(name string, renames ...RenameOperation) (SequentialMigrati
 RenameMigration creates a tracked migration from native rename operations. It rejects an empty name, an empty operation list, invalid labels, zero operations, and renames that use the same source and target label. Forward statements keep caller order. Rollback statements use reverse order.
 
 <a name="TQLMigration"></a>
-### func [TQLMigration](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L112>)
+### func [TQLMigration](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L111>)
 
 ```go
 func TQLMigration(name string, up []string, down []string) SequentialMigration
@@ -4398,7 +4364,7 @@ func (f *StringFilter) Validate() error
 Validate reports construction errors: an invalid attribute name or an unsupported string operator.
 
 <a name="SyncSchemaOption"></a>
-## type [SyncSchemaOption](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L583>)
+## type [SyncSchemaOption](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L582>)
 
 SyncSchemaOption configures SyncSchema and PlanSchema behavior.
 
@@ -4407,7 +4373,7 @@ type SyncSchemaOption func(*syncSchemaConfig)
 ```
 
 <a name="WithForce"></a>
-### func [WithForce](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L596>)
+### func [WithForce](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L595>)
 
 ```go
 func WithForce() SyncSchemaOption
@@ -4418,7 +4384,7 @@ WithForce enables destructive changes \(removing types, attributes, and ownershi
 TypeDB refuses to undefine a type that still has instances: delete the data first, or the sync fails with a schema validation error. go\-typeql's internal migration\-tracking types are never removed.
 
 <a name="WithSkipIfExists"></a>
-### func [WithSkipIfExists](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L605>)
+### func [WithSkipIfExists](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L604>)
 
 ```go
 func WithSkipIfExists() SyncSchemaOption
@@ -4427,7 +4393,7 @@ func WithSkipIfExists() SyncSchemaOption
 WithSkipIfExists makes SyncSchema a no\-op when the database already contains user\-defined schema types \(go\-typeql's internal migration\-tracking types are ignored\). Use it to bootstrap a schema exactly once: an empty database gets the full schema, an already\-provisioned database is left untouched and the computed diff is returned for inspection.
 
 <a name="TQLStatements"></a>
-## type [TQLStatements](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L13-L16>)
+## type [TQLStatements](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/seq_migrate.go#L12-L15>)
 
 TQLStatements holds raw TypeQL statements for introspection. Populated automatically by TQLMigration; nil for custom Up/Down functions.
 
@@ -4439,7 +4405,7 @@ type TQLStatements struct {
 ```
 
 <a name="TransactionContext"></a>
-## type [TransactionContext](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L245-L251>)
+## type [TransactionContext](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L241-L245>)
 
 TransactionContext provides a scoped transaction that can be explicitly managed and shared across multiple Manager operations.
 
@@ -4450,7 +4416,7 @@ type TransactionContext struct {
 ```
 
 <a name="TransactionContext.Close"></a>
-### func \(\*TransactionContext\) [Close](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L293>)
+### func \(\*TransactionContext\) [Close](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L287>)
 
 ```go
 func (tc *TransactionContext) Close()
@@ -4459,7 +4425,7 @@ func (tc *TransactionContext) Close()
 Close releases resources associated with the scoped transaction.
 
 <a name="TransactionContext.Commit"></a>
-### func \(\*TransactionContext\) [Commit](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L275>)
+### func \(\*TransactionContext\) [Commit](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L269>)
 
 ```go
 func (tc *TransactionContext) Commit() error
@@ -4468,7 +4434,7 @@ func (tc *TransactionContext) Commit() error
 Commit persists changes in the scoped transaction.
 
 <a name="TransactionContext.Manager"></a>
-### func \(\*TransactionContext\) [Manager](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L39>)
+### func \(\*TransactionContext\) [Manager](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L38>)
 
 ```go
 func (tc *TransactionContext) Manager[T any]() (*Manager[T], error)
@@ -4477,7 +4443,7 @@ func (tc *TransactionContext) Manager[T any]() (*Manager[T], error)
 Manager creates a Manager for model type T bound to tc's transaction. All operations performed by this manager use the existing transaction.
 
 <a name="TransactionContext.MustManager"></a>
-### func \(\*TransactionContext\) [MustManager](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L45>)
+### func \(\*TransactionContext\) [MustManager](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/crud.go#L44>)
 
 ```go
 func (tc *TransactionContext) MustManager[T any]() *Manager[T]
@@ -4486,7 +4452,7 @@ func (tc *TransactionContext) MustManager[T any]() *Manager[T]
 MustManager creates a Manager for model type T bound to tc's transaction and panics if the type has not been registered.
 
 <a name="TransactionContext.Rollback"></a>
-### func \(\*TransactionContext\) [Rollback](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L284>)
+### func \(\*TransactionContext\) [Rollback](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L278>)
 
 ```go
 func (tc *TransactionContext) Rollback() error
@@ -4495,7 +4461,7 @@ func (tc *TransactionContext) Rollback() error
 Rollback discards changes in the scoped transaction.
 
 <a name="TransactionContext.Tx"></a>
-### func \(\*TransactionContext\) [Tx](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L299>)
+### func \(\*TransactionContext\) [Tx](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L293>)
 
 ```go
 func (tc *TransactionContext) Tx() Tx
@@ -4504,7 +4470,7 @@ func (tc *TransactionContext) Tx() Tx
 Tx returns the underlying Tx for direct query execution.
 
 <a name="TransactionType"></a>
-## type [TransactionType](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L18>)
+## type [TransactionType](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L17>)
 
 TransactionType represents the intended mode of operation for a TypeDB transaction.
 
@@ -4526,7 +4492,7 @@ const (
 ```
 
 <a name="Tx"></a>
-## type [Tx](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L32-L59>)
+## type [Tx](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/session.go#L31-L58>)
 
 Tx is the interface for a TypeDB transaction, allowing for query execution and lifecycle management.
 
@@ -4564,7 +4530,7 @@ type Tx interface {
 ```
 
 <a name="TypeChange"></a>
-## type [TypeChange](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L70-L72>)
+## type [TypeChange](<https://github.com/CaliLuke/go-typeql/blob/main/gotype/migrate.go#L69-L71>)
 
 TypeChange describes an entity or relation type to be added to the schema.
 

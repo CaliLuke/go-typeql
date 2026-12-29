@@ -7,12 +7,13 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -34,7 +35,6 @@ type benchmarkResult struct {
 }
 
 type runRecord struct {
-	ID         int64
 	StartedAt  time.Time
 	FinishedAt time.Time
 	Commit     string
@@ -283,11 +283,6 @@ func saveResults(ctx context.Context, dbPath string, reset bool, benchArgs []str
 	defer func() {
 		_ = db.Close()
 	}()
-	if reset {
-		if err := resetHistory(ctx, db); err != nil {
-			return err
-		}
-	}
 
 	commit, dirty := gitState(ctx)
 	hostname, _ := os.Hostname()
@@ -305,7 +300,7 @@ func saveResults(ctx context.Context, dbPath string, reset bool, benchArgs []str
 		Command:    fmt.Sprintf("go %s%s", strings.Join(benchArgs, " "), sampleSuffix(count, live)),
 		Output:     output,
 	}
-	runID, err := insertRun(ctx, db, record, results)
+	runID, err := insertRun(ctx, db, record, results, reset)
 	if err != nil {
 		return err
 	}
@@ -494,15 +489,12 @@ func parseBenchmarkOutput(output string) ([]benchmarkResult, string, error) {
 }
 
 func aggregateBenchmarks(results []benchmarkResult) []benchmarkResult {
-	type aggregate struct {
-		benchmarkResult
-	}
-
-	aggregates := make(map[string]*aggregate, len(results))
-	order := make([]string, 0, len(results))
+	index := make(map[string]int, len(results))
+	merged := make([]benchmarkResult, 0, len(results))
 	for _, result := range results {
 		key := result.Package + "\x00" + result.Name
-		if agg, ok := aggregates[key]; ok {
+		if i, ok := index[key]; ok {
+			agg := &merged[i]
 			agg.Samples++
 			agg.Iterations += result.Iterations
 			agg.NsPerOp += result.NsPerOp
@@ -513,14 +505,13 @@ func aggregateBenchmarks(results []benchmarkResult) []benchmarkResult {
 			}
 			continue
 		}
-		copy := result
-		aggregates[key] = &aggregate{benchmarkResult: copy}
-		order = append(order, key)
+		index[key] = len(merged)
+		result.Metrics = maps.Clone(result.Metrics)
+		merged = append(merged, result)
 	}
 
-	merged := make([]benchmarkResult, 0, len(order))
-	for _, key := range order {
-		agg := aggregates[key]
+	for i := range merged {
+		agg := &merged[i]
 		samples := float64(agg.Samples)
 		agg.Iterations /= agg.Samples
 		agg.NsPerOp /= samples
@@ -529,7 +520,6 @@ func aggregateBenchmarks(results []benchmarkResult) []benchmarkResult {
 		for name, value := range agg.Metrics {
 			agg.Metrics[name] = value / samples
 		}
-		merged = append(merged, agg.benchmarkResult)
 	}
 	return merged
 }
@@ -598,8 +588,8 @@ CREATE TABLE IF NOT EXISTS benchmark_metrics (
 	return nil
 }
 
-func resetHistory(ctx context.Context, db *sql.DB) error {
-	_, err := db.ExecContext(ctx, `
+func resetHistory(ctx context.Context, tx *sql.Tx) error {
+	_, err := tx.ExecContext(ctx, `
 DELETE FROM benchmark_metrics;
 DELETE FROM benchmark_results;
 DELETE FROM benchmark_runs;
@@ -608,7 +598,7 @@ DELETE FROM sqlite_sequence WHERE name IN ('benchmark_results', 'benchmark_runs'
 	return err
 }
 
-func insertRun(ctx context.Context, db *sql.DB, record runRecord, results []benchmarkResult) (int64, error) {
+func insertRun(ctx context.Context, db *sql.DB, record runRecord, results []benchmarkResult, reset bool) (int64, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
@@ -616,6 +606,12 @@ func insertRun(ctx context.Context, db *sql.DB, record runRecord, results []benc
 	defer func() {
 		_ = tx.Rollback()
 	}()
+
+	if reset {
+		if err := resetHistory(ctx, tx); err != nil {
+			return 0, err
+		}
+	}
 
 	res, err := tx.ExecContext(ctx, `
 INSERT INTO benchmark_runs (
@@ -677,12 +673,7 @@ INSERT INTO benchmark_results (
 		if err != nil {
 			return 0, err
 		}
-		names := make([]string, 0, len(result.Metrics))
-		for name := range result.Metrics {
-			names = append(names, name)
-		}
-		sort.Strings(names)
-		for _, name := range names {
+		for _, name := range slices.Sorted(maps.Keys(result.Metrics)) {
 			if _, err := metricsStmt.ExecContext(ctx, resultID, name, result.Metrics[name]); err != nil {
 				return 0, err
 			}

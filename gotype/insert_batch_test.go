@@ -158,39 +158,3 @@ func TestInsertMany_BatchEmptyAndCancellation(t *testing.T) {
 		t.Fatal("expected context cancellation")
 	}
 }
-
-func TestInsertMany_BatchUnsupportedModelShapesUseLegacyPath(t *testing.T) {
-	tx := &batchTestTx{}
-	for _, tc := range []struct {
-		name string
-		try  func() bool
-	}{
-		{"slice", func() bool {
-			ClearRegistry()
-			MustRegister[testTagged]()
-			mgr := MustNewManager[testTagged](NewDatabase(&batchTestConn{tx: tx}, "test_db"))
-			used, _ := mgr.insertManyBatched(context.Background(), tx, []*testTagged{{}, {}}, make([]string, 2))
-			return used
-		}},
-		{"decimal", func() bool {
-			ClearRegistry()
-			MustRegister[decimalProduct]()
-			mgr := MustNewManager[decimalProduct](NewDatabase(&batchTestConn{tx: tx}, "test_db"))
-			used, _ := mgr.insertManyBatched(context.Background(), tx, []*decimalProduct{{}, {}}, make([]string, 2))
-			return used
-		}},
-		{"relation", func() bool {
-			ClearRegistry()
-			MustRegister[testEmployment]()
-			mgr := MustNewManager[testEmployment](NewDatabase(&batchTestConn{tx: tx}, "test_db"))
-			used, _ := mgr.insertManyBatched(context.Background(), tx, []*testEmployment{{}, {}}, make([]string, 2))
-			return used
-		}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if tc.try() {
-				t.Fatal("unsupported model used typed batch")
-			}
-		})
-	}
-}

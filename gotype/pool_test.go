@@ -281,6 +281,14 @@ func TestConnPool_InvalidConfig(t *testing.T) {
 		return newPoolMockConn(1), nil
 	}
 
+	for _, invalid := range []PoolConfig{{MinSize: -1}, {MaxSize: -1}, {WaitTimeout: -1}, {IdleTimeout: -1}} {
+		if _, err := NewConnPool(invalid, factory); err == nil {
+			t.Errorf("accepted invalid config: %+v", invalid)
+		}
+	}
+	if _, err := NewConnPool(PoolConfig{}, nil); err == nil {
+		t.Error("accepted nil factory")
+	}
 	// MinSize > MaxSize should fail
 	config := PoolConfig{MinSize: 10, MaxSize: 5}
 	_, err := NewConnPool(config, factory)
@@ -711,7 +719,7 @@ func TestPooledTx_ReturnsConnectionOnClose(t *testing.T) {
 	}
 	defer pool.Close()
 
-	adapter := &poolConnAdapter{pool: pool, dbName: "testdb"}
+	adapter := &poolConnAdapter{pool: pool}
 
 	// Open transaction
 	tx, err := adapter.Transaction("testdb", 0)
@@ -736,6 +744,32 @@ func TestPooledTx_ReturnsConnectionOnClose(t *testing.T) {
 	}
 }
 
+type callbackRequiredTx struct{ mockTx }
+
+func (tx *callbackRequiredTx) CloseAsync(done func(error)) {
+	tx.Close()
+	done(nil)
+}
+
+func TestPooledTx_CloseSuppliesCallback(t *testing.T) {
+	underlying := &callbackRequiredTx{}
+	pool, err := NewConnPool(PoolConfig{MaxSize: 1}, func() (Conn, error) {
+		return &fixedTxConn{poolMockConn: newPoolMockConn(1), tx: underlying}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	tx, err := (&poolConnAdapter{pool: pool}).Transaction("testdb", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx.Close()
+	if !underlying.closed || pool.Stats().Available != 1 {
+		t.Fatal("close must return the connection")
+	}
+}
+
 func TestPooledTx_CloseAsyncReturnsConnectionImmediately(t *testing.T) {
 	asyncTx := newAsyncCloseMockTx()
 	factory := func() (Conn, error) {
@@ -748,7 +782,7 @@ func TestPooledTx_CloseAsyncReturnsConnectionImmediately(t *testing.T) {
 	}
 	defer pool.Close()
 
-	adapter := &poolConnAdapter{pool: pool, dbName: "testdb"}
+	adapter := &poolConnAdapter{pool: pool}
 	tx, err := adapter.Transaction("testdb", 0)
 	if err != nil {
 		t.Fatalf("Transaction failed: %v", err)
@@ -782,7 +816,7 @@ func TestPooledTx_CloseCheckedReturnsConnection(t *testing.T) {
 	}
 	defer pool.Close()
 
-	adapter := &poolConnAdapter{pool: pool, dbName: "testdb"}
+	adapter := &poolConnAdapter{pool: pool}
 	tx, err := adapter.Transaction("testdb", 0)
 	if err != nil {
 		t.Fatalf("Transaction failed: %v", err)
@@ -811,7 +845,7 @@ func TestPooledTx_ReturnsConnectionOnCommit(t *testing.T) {
 	}
 	defer pool.Close()
 
-	adapter := &poolConnAdapter{pool: pool, dbName: "testdb"}
+	adapter := &poolConnAdapter{pool: pool}
 
 	tx, err := adapter.Transaction("testdb", 1)
 	if err != nil {
@@ -859,7 +893,7 @@ func newFailingPooledTx(t *testing.T, failing *failingLifecycleTx) (*ConnPool, *
 		t.Fatalf("NewConnPool failed: %v", err)
 	}
 	t.Cleanup(pool.Close)
-	tx, err := (&poolConnAdapter{pool: pool, dbName: "testdb"}).Transaction("testdb", 1)
+	tx, err := (&poolConnAdapter{pool: pool}).Transaction("testdb", 1)
 	if err != nil {
 		t.Fatalf("Transaction failed: %v", err)
 	}
@@ -938,7 +972,7 @@ func TestPoolConnAdapter_TransactionContext_UsesCallerContext(t *testing.T) {
 	}
 	defer pool.Close()
 
-	adapter := &poolConnAdapter{pool: pool, dbName: "testdb"}
+	adapter := &poolConnAdapter{pool: pool}
 	conn, err := pool.Get(context.Background())
 	if err != nil {
 		t.Fatalf("initial Get failed: %v", err)

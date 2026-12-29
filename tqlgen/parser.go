@@ -197,28 +197,24 @@ type StructFieldP struct {
 
 // --- Parser construction and entry point ---
 
-var (
-	schemaParserOnce sync.Once
-	schemaParser     *participle.Parser[TQLFileSimple]
-	schemaParserErr  error
-)
+var schemaParser = sync.OnceValues(func() (*participle.Parser[TQLFileSimple], error) {
+	return participle.Build[TQLFileSimple](
+		participle.Lexer(simpleLexer),
+		participle.Elide("Comment", "Whitespace"),
+		participle.UseLookahead(3),
+	)
+})
 
 // ParseSchema parses a TypeQL schema string into a ParsedSchema structure.
 // It handles attribute, entity, relation, function, and struct definitions.
 // Function blocks are parsed by the grammar natively — no pre-processing needed.
 func ParseSchema(input string) (*ParsedSchema, error) {
-	schemaParserOnce.Do(func() {
-		schemaParser, schemaParserErr = participle.Build[TQLFileSimple](
-			participle.Lexer(simpleLexer),
-			participle.Elide("Comment", "Whitespace"),
-			participle.UseLookahead(3),
-		)
-	})
-	if schemaParserErr != nil {
-		return nil, fmt.Errorf("build parser: %w", schemaParserErr)
+	parser, err := schemaParser()
+	if err != nil {
+		return nil, fmt.Errorf("build parser: %w", err)
 	}
 
-	ast, err := schemaParser.ParseString("schema.tql", input)
+	ast, err := parser.ParseString("schema.tql", input)
 	if err != nil {
 		return nil, fmt.Errorf("parse schema: %w", err)
 	}

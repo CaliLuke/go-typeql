@@ -23,11 +23,11 @@ If `$ARGUMENTS` is empty, ask the user what version to release.
 ## 2. Run the full test suite
 
 ```bash
-go test ./ast/... ./given/... ./gotype/... ./tqlgen/...
+go test ./...
 make build-rust
 make test-rust
 docker compose up -d
-TEST_DB_ADDRESS=localhost:1730 TYPEDB_GO_COMPOSE_PORT_MAP=1 go test -tags "cgo,typedb,integration" ./driver/... ./gotype/...
+TEST_DB_ADDRESS=localhost:1730 TYPEDB_GO_COMPOSE_PORT_MAP=1 go test -count=1 -tags "cgo,typedb,integration" ./ast/... ./driver/... ./gotype/...
 ```
 
 This step must prove both release surfaces still work:
@@ -100,7 +100,7 @@ For driver changes, remember that reference generation requires build tags:
 Count tests with:
 
 ```bash
-go test ./ast/... ./given/... ./gotype/... ./tqlgen/... -v 2>&1 | grep -c "^--- PASS"
+go test -count=1 -v ./... 2>&1 | grep -c "^--- PASS"
 ```
 
 Update the number in the comment at the top of the Commands section in `AGENTS.md`. If the comment is no longer at that location, grep for the prior count to find it.

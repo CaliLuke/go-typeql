@@ -57,7 +57,7 @@ func BenchmarkRolePlayerResolution(b *testing.B) {
 								// Include the production threshold dispatch on top of
 								// construction, even when this case would not use it.
 								_ = r.needsRolePlayerIndex()
-								r.rolePlayers = buildRolePlayerIndex(schema)
+								r.rolePlayers = buildRolePlayerIndex(schema, r.cfg.SkipAbstract)
 							}
 							for _, role := range leaf.Relates {
 								benchmarkRolePlayer = r.findRolePlayer(leaf, role)

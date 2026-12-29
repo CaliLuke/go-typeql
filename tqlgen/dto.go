@@ -1,8 +1,11 @@
 package tqlgen
 
 import (
+	"cmp"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"text/template"
@@ -114,12 +117,7 @@ type roleFieldCtx struct {
 // PackageName is required to render the result: RenderDTO returns an error
 // when it is empty.
 func BuildDTOData(schema *ParsedSchema, cfg DTOConfig) *DTOData {
-	if cfg.IDFieldName == "" {
-		cfg.IDFieldName = "ID"
-	}
-
-	excludeEntities := toSet(cfg.ExcludeEntities)
-	excludeRelations := toSet(cfg.ExcludeRelations)
+	cfg.IDFieldName = cmp.Or(cfg.IDFieldName, "ID")
 
 	// Index attributes and TypeQL struct names; struct-valued attributes
 	// resolve to the generated struct types instead of defaulting to string.
@@ -137,46 +135,24 @@ func BuildDTOData(schema *ParsedSchema, cfg DTOConfig) *DTOData {
 		useAcronyms: cfg.UseAcronyms,
 	}
 
-	// Index entities
-	entityIndex := make(map[string]EntitySpec, len(schema.Entities))
-	for _, e := range schema.Entities {
-		entityIndex[e.Name] = e
-	}
-
-	// Build base struct lookup: source_entity → BaseStructConfig
-	baseStructMap := make(map[string]BaseStructConfig)
-	inheritedAttrSets := make(map[string]map[string]bool) // source_entity → set of inherited attrs
-	for _, bs := range cfg.BaseStructs {
-		baseStructMap[bs.SourceEntity] = bs
-		s := make(map[string]bool, len(bs.InheritedAttrs))
-		for _, a := range bs.InheritedAttrs {
-			s[a] = true
-		}
-		inheritedAttrSets[bs.SourceEntity] = s
-	}
-
-	// Override lookup
-	overrides := buildOverrideIndex(cfg.EntityFieldOverrides)
+	entityIndex := schema.entityIndex()
 
 	data := &DTOData{
 		PackageName:         cfg.PackageName,
 		IDFieldName:         cfg.IDFieldName,
 		SkipRelationOut:     cfg.SkipRelationOut,
 		RelationCreateEmbed: cfg.RelationCreateEmbed,
-		EntityOutName:       defaultStr(cfg.EntityOutName, "EntityOut"),
-		EntityCreateName:    defaultStr(cfg.EntityCreateName, "EntityCreate"),
-		EntityPatchName:     defaultStr(cfg.EntityPatchName, "EntityPatch"),
-		RelationOutName:     defaultStr(cfg.RelationOutName, "RelationOut"),
-		RelationCreateName:  defaultStr(cfg.RelationCreateName, "RelationCreate"),
+		EntityOutName:       cmp.Or(cfg.EntityOutName, "EntityOut"),
+		EntityCreateName:    cmp.Or(cfg.EntityCreateName, "EntityCreate"),
+		EntityPatchName:     cmp.Or(cfg.EntityPatchName, "EntityPatch"),
+		RelationOutName:     cmp.Or(cfg.RelationOutName, "RelationOut"),
+		RelationCreateName:  cmp.Or(cfg.RelationCreateName, "RelationCreate"),
 	}
-
-	// Check if we need time import
-	data.NeedsTime = needsTimeDTOImport(schema, valueTypes, excludeEntities, excludeRelations)
 
 	buildDTOStructs(data, cfg, schema, structNames)
 	buildDTOBaseStructs(data, cfg, attrTypes, entityIndex)
-	buildDTOEntities(data, cfg, attrTypes, entityIndex, baseStructMap, inheritedAttrSets, overrides, excludeEntities, schema)
-	buildDTORelations(data, cfg, attrTypes, schema, excludeRelations)
+	buildDTOEntities(data, cfg, attrTypes, entityIndex)
+	buildDTORelations(data, cfg, attrTypes, schema.relationIndex())
 	buildDTOComposites(data, cfg, attrTypes, entityIndex)
 
 	return data
@@ -213,11 +189,9 @@ func buildDTOStructs(data *DTOData, cfg DTOConfig, schema *ParsedSchema, structN
 		var fields []dtoFieldCtx
 		for _, f := range s.Fields {
 			goType, _ := structGoFieldType(f, structNames, rcfg)
-			if isTimeValueType(f.ValueType) {
-				data.NeedsTime = true
-			}
 			fields = append(fields, makeDTOField(f.Name, goType, f.Optional, cfg.UseAcronyms))
 		}
+		data.noteTimeFields(fields)
 		data.Structs = append(data.Structs, structDTOCtx{
 			GoName:   goTypeName(s.Name, rcfg),
 			TypeName: s.Name,
@@ -226,7 +200,7 @@ func buildDTOStructs(data *DTOData, cfg DTOConfig, schema *ParsedSchema, structN
 	}
 }
 
-func buildDTOBaseStructs(data *DTOData, cfg DTOConfig, attrTypes attrTypeIndex, entityIndex map[string]EntitySpec) {
+func buildDTOBaseStructs(data *DTOData, cfg DTOConfig, attrTypes attrTypeIndex, entityIndex map[string]*EntitySpec) {
 	for _, bs := range cfg.BaseStructs {
 		entity, ok := entityIndex[bs.SourceEntity]
 		if !ok {
@@ -256,6 +230,8 @@ func buildDTOBaseStructs(data *DTOData, cfg DTOConfig, attrTypes attrTypeIndex, 
 		}
 		sortFields(extraFields)
 		sortFields(patchExtraFields)
+		data.noteTimeFields(outFields)
+		data.noteTimeFields(extraFields)
 		data.BaseStructs = append(data.BaseStructs, baseStructDTOCtx{
 			BaseName:         bs.BaseName,
 			OutFields:        outFields,
@@ -266,14 +242,19 @@ func buildDTOBaseStructs(data *DTOData, cfg DTOConfig, attrTypes attrTypeIndex, 
 	}
 }
 
-func buildDTOEntities(data *DTOData, cfg DTOConfig, attrTypes attrTypeIndex, entityIndex map[string]EntitySpec, baseStructMap map[string]BaseStructConfig, inheritedAttrSets map[string]map[string]bool, overrides map[string][]EntityFieldOverride, excludeEntities map[string]bool, schema *ParsedSchema) {
-	allEntities := make([]string, 0, len(schema.Entities))
-	for _, e := range schema.Entities {
-		allEntities = append(allEntities, e.Name)
+func buildDTOEntities(data *DTOData, cfg DTOConfig, attrTypes attrTypeIndex, entityIndex map[string]*EntitySpec) {
+	excludeEntities := toSet(cfg.ExcludeEntities)
+	overrides := buildOverrideIndex(cfg.EntityFieldOverrides)
+	baseStructMap := make(map[string]BaseStructConfig)
+	inheritedAttrSets := make(map[string]map[string]bool)
+	for _, bs := range cfg.BaseStructs {
+		if _, exists := entityIndex[bs.SourceEntity]; exists {
+			baseStructMap[bs.SourceEntity] = bs
+			inheritedAttrSets[bs.SourceEntity] = toSet(bs.InheritedAttrs)
+		}
 	}
-	sort.Strings(allEntities)
 
-	for _, name := range allEntities {
+	for _, name := range slices.Sorted(maps.Keys(entityIndex)) {
 		if excludeEntities[name] {
 			continue
 		}
@@ -292,7 +273,7 @@ func buildDTOEntities(data *DTOData, cfg DTOConfig, attrTypes attrTypeIndex, ent
 			skipAttrs = inheritedAttrSets[bs.SourceEntity]
 		}
 
-		outFields, createFields, patchFields := entityDTOFields(e, attrTypes, skipAttrs, name, overrides, cfg)
+		outFields, createFields, patchFields := entityDTOFields(e, attrTypes, skipAttrs, overrides, cfg)
 		data.Entities = append(data.Entities, entityDTOCtx{
 			GoName:       goName,
 			TypeName:     name,
@@ -305,12 +286,13 @@ func buildDTOEntities(data *DTOData, cfg DTOConfig, attrTypes attrTypeIndex, ent
 			PatchFields:  patchFields,
 		})
 		if !e.Abstract {
+			data.noteTimeFields(outFields)
 			data.ConcreteEntities = append(data.ConcreteEntities, goName)
 		}
 	}
 }
 
-func entityDTOFields(e EntitySpec, attrTypes attrTypeIndex, skipAttrs map[string]bool, entityName string, overrides map[string][]EntityFieldOverride, cfg DTOConfig) (out, create, patch []dtoFieldCtx) {
+func entityDTOFields(e *EntitySpec, attrTypes attrTypeIndex, skipAttrs map[string]bool, overrides map[string][]EntityFieldOverride, cfg DTOConfig) (out, create, patch []dtoFieldCtx) {
 	for _, o := range sortedOwns(e.Owns) {
 		if skipAttrs[o.Attribute] {
 			continue
@@ -318,7 +300,7 @@ func entityDTOFields(e EntitySpec, attrTypes attrTypeIndex, skipAttrs map[string
 		goType := attrTypes.goType(o.Attribute)
 		required := isRequiredOwns(o)
 		outReq, createReq := required, required
-		for _, ov := range overrides[entityName+":"+o.Attribute] {
+		for _, ov := range overrides[e.Name+":"+o.Attribute] {
 			if ov.Required == nil {
 				continue
 			}
@@ -336,18 +318,13 @@ func entityDTOFields(e EntitySpec, attrTypes attrTypeIndex, skipAttrs map[string
 	return
 }
 
-func buildDTORelations(data *DTOData, cfg DTOConfig, attrTypes attrTypeIndex, schema *ParsedSchema, excludeRelations map[string]bool) {
-	allRelations := make([]string, 0, len(schema.Relations))
-	for _, r := range schema.Relations {
-		allRelations = append(allRelations, r.Name)
-	}
-	sort.Strings(allRelations)
-
-	for _, name := range allRelations {
+func buildDTORelations(data *DTOData, cfg DTOConfig, attrTypes attrTypeIndex, relations map[string]*RelationSpec) {
+	excludeRelations := toSet(cfg.ExcludeRelations)
+	for _, name := range slices.Sorted(maps.Keys(relations)) {
 		if excludeRelations[name] {
 			continue
 		}
-		r := findRelation(schema, name)
+		r := relations[name]
 		if cfg.SkipAbstract && r.Abstract {
 			continue
 		}
@@ -389,12 +366,13 @@ func buildDTORelations(data *DTOData, cfg DTOConfig, attrTypes attrTypeIndex, sc
 			CreateFields: createFields,
 		})
 		if !r.Abstract {
+			data.noteTimeFields(createFields)
 			data.ConcreteRelations = append(data.ConcreteRelations, goName)
 		}
 	}
 }
 
-func buildDTOComposites(data *DTOData, cfg DTOConfig, attrTypes attrTypeIndex, entityIndex map[string]EntitySpec) {
+func buildDTOComposites(data *DTOData, cfg DTOConfig, attrTypes attrTypeIndex, entityIndex map[string]*EntitySpec) {
 	for _, comp := range cfg.CompositeEntities {
 		seen := make(map[string]bool)
 		var fields []dtoFieldCtx
@@ -412,6 +390,7 @@ func buildDTOComposites(data *DTOData, cfg DTOConfig, attrTypes attrTypeIndex, e
 			}
 		}
 		sort.Slice(fields, func(i, j int) bool { return fields[i].GoName < fields[j].GoName })
+		data.noteTimeFields(fields)
 		data.Composites = append(data.Composites, compositeDTOCtx{
 			GoName:   comp.Name,
 			TypeName: comp.TypeName,
@@ -486,21 +465,7 @@ func findOwns(owns []OwnsSpec, attr string) OwnsSpec {
 // isRequiredOwns reports whether an ownership implies a required field:
 // @key, @unique, or a minimum cardinality of at least 1.
 func isRequiredOwns(o OwnsSpec) bool {
-	if o.Key || o.Unique {
-		return true
-	}
-	return o.Card != "" && parseCardMin(o.Card) >= 1
-}
-
-// parseCardMin extracts the minimum from a cardinality string like "1", "0..1", "1..".
-func parseCardMin(card string) int {
-	parts := strings.SplitN(card, "..", 2)
-	if len(parts) == 0 {
-		return 0
-	}
-	var min int
-	_, _ = fmt.Sscanf(parts[0], "%d", &min)
-	return min
+	return o.Key || o.Unique || cardMin(o.Card) > 0
 }
 
 // sortedOwns returns the owns clauses sorted by attribute name.
@@ -511,18 +476,13 @@ func sortedOwns(owns []OwnsSpec) []OwnsSpec {
 	return out
 }
 
-func findRelation(schema *ParsedSchema, name string) RelationSpec {
-	for _, r := range schema.Relations {
-		if r.Name == name {
-			return r
-		}
+func findBaseStruct(entityName string, entities map[string]*EntitySpec, baseMap map[string]BaseStructConfig) *BaseStructConfig {
+	if len(baseMap) == 0 {
+		return nil
 	}
-	return RelationSpec{}
-}
-
-func findBaseStruct(entityName string, entities map[string]EntitySpec, baseMap map[string]BaseStructConfig) *BaseStructConfig {
 	current := entityName
-	for current != "" {
+	// Bound the walk for callers that skip AccumulateInheritance.
+	for range len(entities) {
 		if bs, ok := baseMap[current]; ok {
 			return &bs
 		}
@@ -535,17 +495,8 @@ func findBaseStruct(entityName string, entities map[string]EntitySpec, baseMap m
 	return nil
 }
 
-func defaultStr(val, def string) string {
-	if val != "" {
-		return val
-	}
-	return def
-}
-
-type overrideKey = string // "entity:field"
-
-func buildOverrideIndex(overrides []EntityFieldOverride) map[overrideKey][]EntityFieldOverride {
-	m := make(map[overrideKey][]EntityFieldOverride)
+func buildOverrideIndex(overrides []EntityFieldOverride) map[string][]EntityFieldOverride {
+	m := make(map[string][]EntityFieldOverride)
 	for _, o := range overrides {
 		key := o.Entity + ":" + o.Field
 		m[key] = append(m[key], o)
@@ -553,28 +504,13 @@ func buildOverrideIndex(overrides []EntityFieldOverride) map[overrideKey][]Entit
 	return m
 }
 
-func needsTimeDTOImport(schema *ParsedSchema, attrTypes map[string]string, excludeEntities, excludeRelations map[string]bool) bool {
-	for _, e := range schema.Entities {
-		if excludeEntities[e.Name] {
-			continue
-		}
-		for _, o := range e.Owns {
-			if isTimeValueType(attrTypes[o.Attribute]) {
-				return true
-			}
+func (d *DTOData) noteTimeFields(fields []dtoFieldCtx) {
+	for _, f := range fields {
+		if strings.HasPrefix(strings.TrimLeft(f.GoType, "*[]"), "time.") {
+			d.NeedsTime = true
+			return
 		}
 	}
-	for _, r := range schema.Relations {
-		if excludeRelations[r.Name] {
-			continue
-		}
-		for _, o := range r.Owns {
-			if isTimeValueType(attrTypes[o.Attribute]) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // --- Template ---

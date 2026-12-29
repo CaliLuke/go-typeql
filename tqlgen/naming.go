@@ -1,4 +1,3 @@
-// Package tqlgen provides utilities for transforming TypeDB names into Go-idiomatic names.
 package tqlgen
 
 import (

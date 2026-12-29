@@ -19,18 +19,7 @@ var ErrStopIteration = errors.New("gotype: stop iteration")
 func (m *Manager[T]) ForEach(ctx context.Context, filters map[string]any, fn func(*T) error) error {
 	ctx, span := m.startOp(ctx, "gotype.Manager.ForEach")
 	defer span.End(nil)
-	if fn == nil {
-		return fmt.Errorf("for_each %s: callback must not be nil", m.info.TypeName)
-	}
-	match, err := m.buildFilteredMatch("e", filters)
-	if err != nil {
-		return fmt.Errorf("for_each %s: build match: %w", m.info.TypeName, err)
-	}
-	fetch, err := m.strategy.BuildFetchAll(m.info, "e")
-	if err != nil {
-		return fmt.Errorf("for_each %s: build fetch: %w", m.info.TypeName, err)
-	}
-	return m.readEach(ctx, match+"\n"+fetch, fn)
+	return m.forEachFiltered(ctx, filters, false, fn)
 }
 
 // ForEachWithRoles streams models with their role players, like GetWithRoles.
@@ -38,21 +27,22 @@ func (m *Manager[T]) ForEach(ctx context.Context, filters map[string]any, fn fun
 func (m *Manager[T]) ForEachWithRoles(ctx context.Context, filters map[string]any, fn func(*T) error) error {
 	ctx, span := m.startOp(ctx, "gotype.Manager.ForEachWithRoles")
 	defer span.End(nil)
+	return m.forEachFiltered(ctx, filters, true, fn)
+}
+
+func (m *Manager[T]) forEachFiltered(ctx context.Context, filters map[string]any, withRoles bool, fn func(*T) error) error {
+	op := "for_each"
+	if withRoles {
+		op = "for_each_with_roles"
+	}
 	if fn == nil {
-		return fmt.Errorf("for_each_with_roles %s: callback must not be nil", m.info.TypeName)
+		return fmt.Errorf("%s %s: callback must not be nil", op, m.info.TypeName)
 	}
-	match, err := m.buildFilteredMatch("e", filters)
+	query, err := m.filteredQuery(filters, withRoles)
 	if err != nil {
-		return fmt.Errorf("for_each_with_roles %s: build match: %w", m.info.TypeName, err)
+		return fmt.Errorf("%s %s: %w", op, m.info.TypeName, err)
 	}
-	additions, fetch, err := m.strategy.BuildFetchWithRoles(m.info, "e")
-	if err != nil {
-		return fmt.Errorf("for_each_with_roles %s: build fetch: %w", m.info.TypeName, err)
-	}
-	if additions != "" {
-		match += "\n" + additions
-	}
-	return m.readEach(ctx, match+"\n"+fetch, fn)
+	return m.readEach(ctx, query, fn)
 }
 
 // ForEach runs the fluent query and delivers one owned model per answer row.
@@ -75,23 +65,47 @@ func (q *Query[T]) ForEach(ctx context.Context, fn func(*T) error) error {
 }
 
 func (m *Manager[T]) readEach(ctx context.Context, query string, fn func(*T) error) error {
+	stopped := false
+	err := m.readModels(ctx, query, func(_ int, instance *T) error {
+		err := fn(instance)
+		stopped = errors.Is(err, ErrStopIteration)
+		return err
+	})
+	if stopped && errors.Is(err, ErrStopIteration) {
+		return nil
+	}
+	return err
+}
+
+func (m *Manager[T]) readHydrated(ctx context.Context, query string) ([]*T, error) {
+	var instances []*T
+	err := m.readModels(ctx, query, func(count int, instance *T) error {
+		if instances == nil {
+			instances = make([]*T, 0, count)
+		}
+		instances = append(instances, instance)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return instances, nil
+}
+
+func (m *Manager[T]) readModels(ctx context.Context, query string, fn func(int, *T) error) error {
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("read: context cancelled: %w", err)
 	}
-	if m.tx != nil {
-		return m.eachQueryRows(ctx, m.tx, query, fn)
+	tx := m.tx
+	if tx == nil {
+		var err error
+		tx, err = m.db.TransactionContext(ctx, ReadTransaction)
+		if err != nil {
+			return fmt.Errorf("open read transaction: %w", err)
+		}
+		defer tx.Close()
 	}
-	tx, err := m.db.openTransaction(ctx, ReadTransaction)
-	if err != nil {
-		return fmt.Errorf("open read transaction: %w", err)
-	}
-	defer tx.Close()
-	return m.eachQueryRows(ctx, tx, query, fn)
-}
-
-func (m *Manager[T]) eachQueryRows(ctx context.Context, tx Tx, query string, fn func(*T) error) error {
-	stopped := false
-	consume := func(row map[string]any) error {
+	err := queryEachRow(ctx, tx, query, func(count int, row map[string]any) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -99,37 +113,26 @@ func (m *Manager[T]) eachQueryRows(ctx context.Context, tx Tx, query string, fn 
 		if err != nil {
 			return fmt.Errorf("hydrate %s: %w", m.info.TypeName, err)
 		}
-		if err := fn(instance); err != nil {
-			if errors.Is(err, ErrStopIteration) {
-				stopped = true
-			}
-			return err
-		}
-		return nil
+		return fn(count, instance)
+	})
+	if err != nil {
+		return err
 	}
-	if rowTx, ok := tx.(rowQueryTx); ok {
-		err := rowTx.QueryEachWithContext(ctx, query, func(_ int, row map[string]any) error {
-			return consume(row)
-		})
-		if stopped && errors.Is(err, ErrStopIteration) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		return ctx.Err()
+	return ctx.Err()
+}
+
+func queryEachRow(ctx context.Context, tx Tx, query string, fn func(int, map[string]any) error) error {
+	if stream, ok := tx.(rowQueryTx); ok {
+		return stream.QueryEachWithContext(ctx, query, fn)
 	}
 	rows, err := tx.QueryWithContext(ctx, query)
 	if err != nil {
 		return err
 	}
 	for _, row := range rows {
-		if err := consume(row); err != nil {
-			if stopped && errors.Is(err, ErrStopIteration) {
-				return nil
-			}
+		if err := fn(len(rows), row); err != nil {
 			return err
 		}
 	}
-	return ctx.Err()
+	return nil
 }

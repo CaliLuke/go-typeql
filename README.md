@@ -77,10 +77,10 @@ results, _ := persons.Query().Filter(gotype.Eq("name", "Alice")).Execute(ctx)
 
 ### Install
 
-The latest stable release is `v3.2.1`, for TypeDB `3.14.2`.
+The latest stable release is `v3.2.2`, for TypeDB `3.14.2`.
 
 ```bash
-go get github.com/CaliLuke/go-typeql/v3@v3.2.1
+go get github.com/CaliLuke/go-typeql/v3@v3.2.2
 ```
 
 Version 3 uses the `/v3` import path, a sealed `Filter` interface, and typed `Computed` expressions.
@@ -94,7 +94,9 @@ If you use TypeDB `3.10.x`, use go-typeql `v1.10.x`.
 
 The `driver/` package requires the static library for the Rust FFI. `go get` downloads only the source tree. It does not build or install `libtypedb_go_ffi.a`.
 
-Before you build code that imports `driver/`, choose one method:
+If you upgrade to v3.2.2, replace the previous archive. The driver needs new internal FFI functions.
+
+Before you build code that imports `driver/`, choose one method.
 
 - Build the Rust library from source in the repository.
 - Install a prebuilt archive.
@@ -112,7 +114,7 @@ Each [release](https://github.com/CaliLuke/go-typeql/releases) includes prebuilt
 platform="$(go env GOOS)-$(go env GOARCH)"
 
 # Download for your platform
-gh release download v3.2.1 -p "libtypedb_go_ffi-${platform}.a" -R CaliLuke/go-typeql
+gh release download v3.2.2 -p "libtypedb_go_ffi-${platform}.a" -R CaliLuke/go-typeql
 
 # Option A: place in standard lib path, build with typedb_prebuilt tag
 libdir=/usr/local/lib
@@ -137,12 +139,12 @@ The [Getting Started walkthrough](docs/GETTING_STARTED.md) is a complete runnabl
 ## Running tests
 
 ```bash
-# Unit tests (738 tests, no database needed)
-go test ./ast/... ./given/... ./gotype/... ./tqlgen/...
+# Unit tests (793 tests, no database needed)
+go test ./...
 
 # Integration tests (with the repo compose file, TypeDB is exposed on host port 1730)
 docker compose up -d
-TEST_DB_ADDRESS=localhost:1730 TYPEDB_GO_COMPOSE_PORT_MAP=1 go test -tags "cgo,typedb,integration" ./driver/... ./gotype/...
+TEST_DB_ADDRESS=localhost:1730 TYPEDB_GO_COMPOSE_PORT_MAP=1 go test -count=1 -tags "cgo,typedb,integration" ./ast/... ./driver/... ./gotype/...
 ```
 
 ## Debugging hangs

@@ -1,5 +1,22 @@
 # Changelog
 
+## v3.2.2 - 2026-12-28
+
+### Upgrade
+
+Use `go get github.com/CaliLuke/go-typeql/v3@v3.2.2`. The public Go API is unchanged.
+
+If you use the CGo driver, **replace the Rust archive**. Run `make build-rust` or install the matching release asset as `libtypedb_go_ffi.a`. The driver now uses new internal FFI functions for concept handles. The release supports TypeDB 3.14.2.
+
+### Fixes
+
+- `InsertMany` and `PutMany` now respect caller-owned transactions. A rollback removes the entire batch. Automatic writes assign IIDs only after commit.
+- Relation writes report missing players. Strict deletes check all IIDs in the same transaction before the first delete.
+- Cancelled queries discard undelivered concept handles. The driver copies query inputs before the native call. A caller can recover a stream callback panic with or without a cancellable context.
+- The connection pool rejects invalid sizes, negative timeouts and nil connections. It returns a connection to the pool if cancellation occurs during checkout.
+- The AST compiler preserves relation variables and function arguments. Fluent query branches keep separate state.
+- The model generator respects inherited roles and reports field conflicts. A failed generation leaves the previous output file intact.
+
 ## v3.2.1 - 2026-11-05
 
 ### Dependencies

@@ -27,9 +27,9 @@ func TestIntegration_SchemaDiff_NoChanges(t *testing.T) {
 
 	// Re-register same types.
 	gotype.ClearRegistry()
-	_ = gotype.Register[Person]()
-	_ = gotype.Register[Company]()
-	_ = gotype.Register[Employment]()
+	gotype.MustRegister[Person]()
+	gotype.MustRegister[Company]()
+	gotype.MustRegister[Employment]()
 
 	current, err := gotype.IntrospectSchemaFromString(schemaStr)
 	if err != nil {
@@ -48,17 +48,15 @@ func TestIntegration_SchemaDiff_NoChanges(t *testing.T) {
 func TestIntegration_SchemaDiff_AddedEntity(t *testing.T) {
 	// Ported from test_schema_diff_detect_added_entities.
 	// Detect a newly added entity type.
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Person])
 
 	addr := dbAddress()
 	schemaStr := getSchemaString(t, addr, db.Name())
 
 	// Add a new entity type.
 	gotype.ClearRegistry()
-	_ = gotype.Register[Person]()
-	_ = gotype.Register[Company]()
+	gotype.MustRegister[Person]()
+	gotype.MustRegister[Company]()
 
 	current, err := gotype.IntrospectSchemaFromString(schemaStr)
 	if err != nil {
@@ -77,17 +75,15 @@ func TestIntegration_SchemaDiff_AddedEntity(t *testing.T) {
 func TestIntegration_SchemaDiff_AddedAttribute(t *testing.T) {
 	// Ported from test_schema_diff_detect_added_attributes.
 	// Detect a newly added attribute type.
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Person])
 
 	addr := dbAddress()
 	schemaStr := getSchemaString(t, addr, db.Name())
 
 	// Add a new model with new attribute.
 	gotype.ClearRegistry()
-	_ = gotype.Register[Person]()
-	_ = gotype.Register[MigratedPerson]() // has "nickname" attr
+	gotype.MustRegister[Person]()
+	gotype.MustRegister[MigratedPerson]() // has "nickname" attr
 
 	current, err := gotype.IntrospectSchemaFromString(schemaStr)
 	if err != nil {
@@ -121,19 +117,16 @@ func TestIntegration_SchemaDiff_AddedAttribute(t *testing.T) {
 func TestIntegration_SchemaDiff_AddedRelation(t *testing.T) {
 	// Ported from test_schema_diff_detect_added_relations.
 	// Detect a newly added relation type.
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-		_ = gotype.Register[Company]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Person], gotype.Register[Company])
 
 	addr := dbAddress()
 	schemaStr := getSchemaString(t, addr, db.Name())
 
 	// Add Employment relation.
 	gotype.ClearRegistry()
-	_ = gotype.Register[Person]()
-	_ = gotype.Register[Company]()
-	_ = gotype.Register[Employment]()
+	gotype.MustRegister[Person]()
+	gotype.MustRegister[Company]()
+	gotype.MustRegister[Employment]()
 
 	current, err := gotype.IntrospectSchemaFromString(schemaStr)
 	if err != nil {
@@ -188,9 +181,9 @@ func TestIntegration_Schema_HasRelationRoles(t *testing.T) {
 	// Ported from test_schema_with_relations.
 	// Verify generated schema includes relation roles.
 	gotype.ClearRegistry()
-	_ = gotype.Register[Person]()
-	_ = gotype.Register[Company]()
-	_ = gotype.Register[Employment]()
+	gotype.MustRegister[Person]()
+	gotype.MustRegister[Company]()
+	gotype.MustRegister[Employment]()
 
 	schema := gotype.GenerateSchema()
 
@@ -219,9 +212,7 @@ func TestIntegration_Schema_HasRelationRoles(t *testing.T) {
 func TestIntegration_Schema_SafeUpdate(t *testing.T) {
 	// Ported from test_schema_update_safe_changes.
 	// Adding a new attribute (safe change) via migration should work.
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Person])
 	ctx := context.Background()
 
 	// Verify we can insert with original schema.
@@ -230,7 +221,7 @@ func TestIntegration_Schema_SafeUpdate(t *testing.T) {
 
 	// Migrate: add MigratedPerson which has extra "nickname" attribute.
 	gotype.ClearRegistry()
-	_ = gotype.Register[MigratedPerson]()
+	gotype.MustRegister[MigratedPerson]()
 
 	diff, err := gotype.Migrate(ctx, db)
 	if err != nil {

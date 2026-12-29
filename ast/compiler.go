@@ -1,4 +1,3 @@
-// Package ast defines the Abstract Syntax Tree (AST) for TypeQL queries.
 package ast
 
 import (
@@ -38,18 +37,7 @@ func (c *Compiler) CompileBatch(nodes []QueryNode, separator string) (string, er
 	if separator == "" {
 		separator = "\n"
 	}
-	var b strings.Builder
-	for i, node := range nodes {
-		s, err := c.Compile(node)
-		if err != nil {
-			return "", err
-		}
-		if i > 0 {
-			b.WriteString(separator)
-		}
-		b.WriteString(s)
-	}
-	return b.String(), nil
+	return joinCompiled("", separator, "", nodes, c.Compile)
 }
 
 // --- Clauses ---
@@ -73,6 +61,9 @@ func (c *Compiler) compileClause(clause Clause) (string, error) {
 	case ReduceClause:
 		return c.compileReduceClause(cl)
 	case SelectClause:
+		if len(cl.Variables) == 0 {
+			return "", fmt.Errorf("select clause has no variables")
+		}
 		return "select " + strings.Join(cl.Variables, ", ") + ";", nil
 	case SortClause:
 		return fmt.Sprintf("sort %s %s;", cl.Variable, cl.Direction), nil
@@ -96,23 +87,17 @@ func (c *Compiler) compileStmtBlock(keyword string, statements []Statement) (str
 	if len(statements) == 0 {
 		return "", fmt.Errorf("%s clause has no statements", keyword)
 	}
-	stmts := make([]string, 0, len(statements))
-	for _, s := range statements {
-		compiled, err := c.compileStatement(s)
-		if err != nil {
-			return "", err
-		}
-		stmts = append(stmts, compiled)
-	}
-	return keyword + "\n" + strings.Join(stmts, ";\n") + ";", nil
+	return joinCompiled(keyword+"\n", ";\n", ";", statements, c.compileStatement)
 }
 
 func (c *Compiler) compileFetchClause(cl FetchClause) (string, error) {
+	if len(cl.Items) == 0 {
+		return "", fmt.Errorf("fetch clause has no items")
+	}
 	return joinCompiled("fetch {\n  ", ",\n  ", "\n};", cl.Items, c.compileFetchItem)
 }
 
 // joinCompiled compiles each item and concatenates prefix + items (separated) + suffix.
-// Used by clause compilers that share this shape (match, fetch).
 func joinCompiled[T any](prefix, separator, suffix string, items []T, compile func(T) (string, error)) (string, error) {
 	var b strings.Builder
 	b.WriteString(prefix)
@@ -131,19 +116,14 @@ func joinCompiled[T any](prefix, separator, suffix string, items []T, compile fu
 }
 
 func (c *Compiler) compileReduceClause(cl ReduceClause) (string, error) {
-	assignments := make([]string, 0, len(cl.Assignments))
-	for _, a := range cl.Assignments {
-		compiled, err := c.compileReduceAssignment(a)
-		if err != nil {
-			return "", err
-		}
-		assignments = append(assignments, compiled)
+	if len(cl.Assignments) == 0 {
+		return "", fmt.Errorf("reduce clause has no assignments")
 	}
-	reduceStr := "reduce " + strings.Join(assignments, ", ")
+	suffix := ";"
 	if cl.GroupBy != "" {
-		reduceStr += " groupby " + cl.GroupBy
+		suffix = " groupby " + cl.GroupBy + ";"
 	}
-	return reduceStr + ";", nil
+	return joinCompiled("reduce ", ", ", suffix, cl.Assignments, c.compileReduceAssignment)
 }
 
 func (c *Compiler) compileMatchLet(clause MatchLetClause) (string, error) {
@@ -158,19 +138,20 @@ func (c *Compiler) compileMatchLet(clause MatchLetClause) (string, error) {
 		}
 		lines = append(lines, compiled)
 	}
-	assignments := make([]string, 0, len(clause.Assignments))
 	for _, a := range clause.Assignments {
 		compiled, err := c.compileLetAssignment(a)
 		if err != nil {
 			return "", err
 		}
-		assignments = append(assignments, compiled)
+		lines = append(lines, compiled)
 	}
-	lines = append(lines, assignments...)
 	return "match\n" + strings.Join(lines, ";\n") + ";", nil
 }
 
 func (c *Compiler) compileLetAssignment(a LetAssignment) (string, error) {
+	if len(a.Variables) == 0 {
+		return "", fmt.Errorf("let assignment has no variables")
+	}
 	varsStr := strings.Join(a.Variables, ", ")
 	op := "="
 	if a.IsStream {
@@ -240,43 +221,34 @@ func (c *Compiler) compileEntityPattern(p EntityPattern) (string, error) {
 }
 
 func (c *Compiler) compileNotPattern(p NotPattern) (string, error) {
-	subPatterns := make([]string, 0, len(p.Patterns))
-	for _, sp := range p.Patterns {
-		s, err := c.compilePattern(sp)
-		if err != nil {
-			return "", err
-		}
-		subPatterns = append(subPatterns, s)
+	if len(p.Patterns) == 0 {
+		return "", fmt.Errorf("not block has no patterns")
 	}
-	return "not { " + strings.Join(subPatterns, "; ") + "; }", nil
+	return joinCompiled("not { ", "; ", "; }", p.Patterns, c.compilePattern)
 }
 
 func (c *Compiler) compileOrPattern(p OrPattern) (string, error) {
-	blocks := make([]string, 0, len(p.Alternatives))
-	for _, alt := range p.Alternatives {
-		subPatterns := make([]string, 0, len(alt))
-		for _, sp := range alt {
-			s, err := c.compilePattern(sp)
-			if err != nil {
-				return "", err
-			}
-			subPatterns = append(subPatterns, s)
-		}
-		blocks = append(blocks, "{ "+strings.Join(subPatterns, "; ")+"; }")
+	if len(p.Alternatives) == 0 {
+		return "", fmt.Errorf("or pattern has no alternatives")
 	}
-	return strings.Join(blocks, " or "), nil
+	return joinCompiled("", " or ", "", p.Alternatives, func(alt []Pattern) (string, error) {
+		if len(alt) == 0 {
+			return "", fmt.Errorf("or alternative has no patterns")
+		}
+		return joinCompiled("{ ", "; ", "; }", alt, c.compilePattern)
+	})
 }
 
 func (c *Compiler) compileAttributePattern(p AttributePattern) (string, error) {
-	parts := []string{p.Variable + " isa " + p.TypeName}
-	if p.Value != nil {
-		valStr, err := c.compileValue(p.Value)
-		if err != nil {
-			return "", err
-		}
-		parts = append(parts, p.Variable+" "+valStr)
+	base := p.Variable + " isa " + p.TypeName
+	if p.Value == nil {
+		return base, nil
 	}
-	return strings.Join(parts, "; "), nil
+	comparison, err := c.compilePattern(Cmp(p.Variable, "==", p.Value))
+	if err != nil {
+		return "", err
+	}
+	return base + "; " + comparison, nil
 }
 
 // --- Statements ---
@@ -294,31 +266,7 @@ func (c *Compiler) compileStatement(stmt Statement) (string, error) {
 		return s.Variable + " isa " + s.TypeName, nil
 
 	case RelationStatement:
-		roleParts := make([]string, 0, len(s.RolePlayers))
-		for _, rp := range s.RolePlayers {
-			roleParts = append(roleParts, fmt.Sprintf("%s: %s", rp.Role, rp.PlayerVar))
-		}
-		rolesStr := "(" + strings.Join(roleParts, ", ") + ")"
-
-		var base string
-		if s.IncludeVariable {
-			base = fmt.Sprintf("%s isa %s, links %s", s.Variable, s.TypeName, rolesStr)
-		} else {
-			base = fmt.Sprintf("%s isa %s", rolesStr, s.TypeName)
-		}
-
-		if len(s.Attributes) > 0 {
-			attrParts := make([]string, 0, len(s.Attributes))
-			for _, attr := range s.Attributes {
-				valStr, err := c.compileValue(attr.Value)
-				if err != nil {
-					return "", err
-				}
-				attrParts = append(attrParts, fmt.Sprintf("has %s %s", attr.AttrName, valStr))
-			}
-			return base + ", " + strings.Join(attrParts, ", "), nil
-		}
-		return base, nil
+		return c.compileRelationStatement(s)
 
 	case DeleteThingStatement:
 		return s.Variable, nil
@@ -332,6 +280,28 @@ func (c *Compiler) compileStatement(stmt Statement) (string, error) {
 	default:
 		return "", fmt.Errorf("unknown statement type: %T", stmt)
 	}
+}
+
+func (c *Compiler) compileRelationStatement(s RelationStatement) (string, error) {
+	if len(s.RolePlayers) == 0 {
+		return "", fmt.Errorf("relation statement has no role players")
+	}
+	var b strings.Builder
+	if s.IncludeVariable {
+		b.WriteString(s.Variable + " isa " + s.TypeName + ", links ")
+	}
+	appendRelationRoles(&b, s.RolePlayers)
+	if !s.IncludeVariable {
+		b.WriteString(" isa " + s.TypeName)
+	}
+	for _, attr := range s.Attributes {
+		value, err := c.compileValue(attr.Value)
+		if err != nil {
+			return "", err
+		}
+		b.WriteString(", has " + attr.AttrName + " " + value)
+	}
+	return b.String(), nil
 }
 
 // --- Constraints ---
@@ -376,15 +346,7 @@ func (c *Compiler) compileValue(v Value) (string, error) {
 		return fmt.Sprintf("(%s %s %s)", leftStr, val.Operator, rightStr), nil
 
 	case FunctionCallValue:
-		args := make([]string, 0, len(val.Args))
-		for _, arg := range val.Args {
-			s, err := c.compileValueOrVar(arg)
-			if err != nil {
-				return "", err
-			}
-			args = append(args, s)
-		}
-		return fmt.Sprintf("%s(%s)", val.Function, strings.Join(args, ", ")), nil
+		return joinCompiled(val.Function+"(", ", ", ")", val.Args, c.compileValueOrVar)
 
 	case LiteralValue:
 		return formatLiteralChecked(val.Val, val.ValueType)
@@ -402,17 +364,10 @@ func (c *Compiler) compileValue(v Value) (string, error) {
 // other Go value (including bare strings) is converted via ValueFromGo so it
 // is emitted as a properly quoted/escaped TypeQL literal.
 func (c *Compiler) compileValueOrVar(v any) (string, error) {
-	switch val := v.(type) {
-	case Value:
-		return c.compileValue(val)
-	case string:
-		if strings.HasPrefix(val, "$") {
-			return val, nil
-		}
-		return c.compileValue(ValueFromGo(val))
-	default:
-		return c.compileValue(ValueFromGo(v))
+	if variable, ok := v.(string); ok && strings.HasPrefix(variable, "$") {
+		return variable, nil
 	}
+	return c.compileValue(ValueFromGo(v))
 }
 
 // compileValueOrString compiles an expression position (let/reduce
@@ -430,13 +385,11 @@ func (c *Compiler) compileValueOrString(v any) (string, error) {
 }
 
 func (c *Compiler) compileRelationPattern(p RelationPattern) (string, error) {
-	op := "isa"
-	if p.IsStrict {
-		op = "isa!"
+	if p.TypeName == "" && len(p.RolePlayers) == 0 && len(p.Constraints) == 0 {
+		return "", fmt.Errorf("relation pattern has no type, role players or constraints")
 	}
-
 	regularRoles := make([]RolePlayer, 0, len(p.RolePlayers))
-	linkRoles := make([]RolePlayer, 0, len(p.RolePlayers))
+	var linkRoles []RolePlayer
 	for _, rp := range p.RolePlayers {
 		if rp.Role == "links" {
 			linkRoles = append(linkRoles, rp)
@@ -445,62 +398,41 @@ func (c *Compiler) compileRelationPattern(p RelationPattern) (string, error) {
 		}
 	}
 
+	// Anonymous relations start with the role tuple or a placeholder variable.
 	var b strings.Builder
 	switch {
-	case p.TypeName != "" && len(regularRoles) > 0:
-		if p.Variable != "" {
-			b.WriteString(p.Variable)
-			b.WriteByte(' ')
-			b.WriteString(op)
-			b.WriteByte(' ')
-			b.WriteString(p.TypeName)
-			b.WriteByte(' ')
-			appendRelationRoles(&b, regularRoles)
-		} else {
-			appendRelationRoles(&b, regularRoles)
-			b.WriteByte(' ')
-			b.WriteString(op)
-			b.WriteByte(' ')
-			b.WriteString(p.TypeName)
-		}
-	case p.TypeName != "":
-		if p.Variable != "" {
-			b.WriteString(p.Variable)
-			b.WriteByte(' ')
-		}
-		b.WriteString(op)
-		b.WriteByte(' ')
-		b.WriteString(p.TypeName)
+	case p.Variable != "":
+		b.WriteString(p.Variable)
 	case len(regularRoles) > 0:
-		if p.Variable != "" {
-			b.WriteString(p.Variable)
-			b.WriteByte(' ')
-		}
 		appendRelationRoles(&b, regularRoles)
 	default:
-		b.WriteString(p.Variable)
+		b.WriteString("$_")
 	}
-
-	for _, rp := range linkRoles {
-		if b.Len() > 0 {
-			b.WriteString(", ")
+	if p.TypeName != "" {
+		if p.IsStrict {
+			b.WriteString(" isa! ")
+		} else {
+			b.WriteString(" isa ")
 		}
-		b.WriteString("links (")
+		b.WriteString(p.TypeName)
+	}
+	if p.Variable != "" && len(regularRoles) > 0 {
+		b.WriteByte(' ')
+		appendRelationRoles(&b, regularRoles)
+	}
+	for _, rp := range linkRoles {
+		b.WriteString(", links (")
 		b.WriteString(rp.PlayerVar)
 		b.WriteByte(')')
 	}
-
 	for _, constraint := range p.Constraints {
 		s, err := c.compileConstraint(constraint)
 		if err != nil {
 			return "", err
 		}
-		if b.Len() > 0 {
-			b.WriteString(", ")
-		}
+		b.WriteString(", ")
 		b.WriteString(s)
 	}
-
 	return b.String(), nil
 }
 
@@ -510,8 +442,10 @@ func appendRelationRoles(b *strings.Builder, roles []RolePlayer) {
 		if i > 0 {
 			b.WriteString(", ")
 		}
-		b.WriteString(rp.Role)
-		b.WriteString(": ")
+		if rp.Role != "" {
+			b.WriteString(rp.Role)
+			b.WriteString(": ")
+		}
 		b.WriteString(rp.PlayerVar)
 	}
 	b.WriteByte(')')

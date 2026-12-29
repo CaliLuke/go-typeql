@@ -63,7 +63,12 @@ func BenchmarkLiveDeleteMany(b *testing.B) {
 func deleteManyPerInstance(ctx context.Context, mgr *Manager[liveBenchPerson], people []*liveBenchPerson, strict bool) error {
 	if strict {
 		for _, p := range people {
-			count, err := mgr.countByIID(ctx, p.GetIID())
+			tx, err := mgr.db.TransactionContext(ctx, ReadTransaction)
+			if err != nil {
+				return err
+			}
+			count, err := mgr.countByIID(ctx, tx, p.GetIID())
+			tx.Close()
 			if err != nil {
 				return err
 			}
@@ -72,7 +77,7 @@ func deleteManyPerInstance(ctx context.Context, mgr *Manager[liveBenchPerson], p
 			}
 		}
 	}
-	return mgr.withWriteTx(ctx, "delete_many", mgr.writeTx, func(tx Tx) error {
+	return mgr.withWriteTx(ctx, "delete_many", func(tx Tx) error {
 		for _, p := range people {
 			query := fmt.Sprintf("match\n$e isa %s, iid %s;\ndelete $e;", mgr.info.TypeName, p.GetIID())
 			if _, err := tx.QueryWithContext(ctx, query); err != nil {

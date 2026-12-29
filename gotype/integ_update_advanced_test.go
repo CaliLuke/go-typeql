@@ -14,7 +14,7 @@ import (
 )
 
 func TestIntegration_UpdateGivenIIDMatch(t *testing.T) {
-	db := setupTestDBWith(t, func() { gotype.MustRegister[Company]() })
+	db := setupTestDBWith(t, gotype.Register[Company])
 	ctx := context.Background()
 	mgr := gotype.MustNewManager[Company](db)
 	company := &Company{Name: "GivenCompany", Industry: "Before"}
@@ -46,7 +46,7 @@ func TestIntegration_UpdateGivenIIDMatch(t *testing.T) {
 }
 
 func TestIntegration_UpdateMany_BatchedHeterogeneous(t *testing.T) {
-	db := setupTestDBWith(t, func() { gotype.MustRegister[Company]() })
+	db := setupTestDBWith(t, gotype.Register[Company])
 	ctx := context.Background()
 	mgr := gotype.MustNewManager[Company](db)
 	rows := make([]*Company, 40)
@@ -74,7 +74,7 @@ func TestIntegration_UpdateMany_BatchedHeterogeneous(t *testing.T) {
 }
 
 func TestIntegration_UpdateWith_BatchedHeterogeneous(t *testing.T) {
-	db := setupTestDBWith(t, func() { gotype.MustRegister[Company]() })
+	db := setupTestDBWith(t, gotype.Register[Company])
 	ctx := context.Background()
 	mgr := gotype.MustNewManager[Company](db)
 	for i := 0; i < 3; i++ {

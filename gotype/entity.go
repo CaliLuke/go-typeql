@@ -1,4 +1,3 @@
-// Package gotype provides reflection-based TypeDB data mapping.
 package gotype
 
 // Entity is the marker interface for TypeDB entity types.

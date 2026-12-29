@@ -21,16 +21,14 @@ import (
 // touching go-typeql's own migration-tracking types or the recorded history
 // (issue #58), and that recorded timestamps survive the round trip (#61).
 func TestIntegration_SyncSchema_ForceDropPreservesHistory(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Person])
 	ctx := context.Background()
 
 	// Grow the schema through the state-tracked path so a migration record
 	// exists.
 	gotype.ClearRegistry()
-	_ = gotype.Register[Person]()
-	_ = gotype.Register[NewEntity]()
+	gotype.MustRegister[Person]()
+	gotype.MustRegister[NewEntity]()
 	diff, err := gotype.MigrateWithState(ctx, db)
 	if err != nil {
 		t.Fatalf("MigrateWithState: %v", err)
@@ -42,7 +40,7 @@ func TestIntegration_SyncSchema_ForceDropPreservesHistory(t *testing.T) {
 	// Shrink the model set and force-sync: new-entity and its attributes must
 	// be destroyed, the migration history must survive.
 	gotype.ClearRegistry()
-	_ = gotype.Register[Person]()
+	gotype.MustRegister[Person]()
 	diff, err = gotype.SyncSchema(ctx, db, gotype.WithForce())
 	if err != nil {
 		t.Fatalf("SyncSchema(WithForce): %v", err)
@@ -88,9 +86,7 @@ func TestIntegration_SyncSchema_ForceDropPreservesHistory(t *testing.T) {
 // Down path — against a live server, proving the TypeDB 3.x undefine forms
 // are accepted (issue #32).
 func TestIntegration_Migration_OperationRollback(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Person])
 	ctx := context.Background()
 
 	ops := []gotype.Operation{
@@ -159,16 +155,13 @@ func TestIntegration_Migration_OperationRollback(t *testing.T) {
 // must have gained their plays clauses, so inserting through the relation
 // works.
 func TestIntegration_Migration_AddRelationGeneratesPlays(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-		_ = gotype.Register[NewEntity]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Person], gotype.Register[NewEntity])
 	ctx := context.Background()
 
 	gotype.ClearRegistry()
-	_ = gotype.Register[Person]()
-	_ = gotype.Register[NewEntity]()
-	_ = gotype.Register[NewRelation]()
+	gotype.MustRegister[Person]()
+	gotype.MustRegister[NewEntity]()
+	gotype.MustRegister[NewRelation]()
 
 	diff, err := gotype.Migrate(ctx, db)
 	if err != nil {
@@ -205,14 +198,12 @@ $r isa new-relation, links (source: $p, target: $e), has weight 5;`)
 // WithSkipIfExists (issue #100): a provisioned database is left untouched, an
 // unqualified sync then applies the pending changes.
 func TestIntegration_SyncSchema_SkipIfExists(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Person])
 	ctx := context.Background()
 
 	gotype.ClearRegistry()
-	_ = gotype.Register[Person]()
-	_ = gotype.Register[Company]()
+	gotype.MustRegister[Person]()
+	gotype.MustRegister[Company]()
 
 	diff, err := gotype.SyncSchema(ctx, db, gotype.WithSkipIfExists())
 	if err != nil {
@@ -239,14 +230,11 @@ func TestIntegration_SyncSchema_SkipIfExists(t *testing.T) {
 // TestIntegration_PlanSchema_Preview verifies that PlanSchema exposes the
 // exact statement list without executing anything (issue #62).
 func TestIntegration_PlanSchema_Preview(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-		_ = gotype.Register[NewEntity]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Person], gotype.Register[NewEntity])
 	ctx := context.Background()
 
 	gotype.ClearRegistry()
-	_ = gotype.Register[Person]()
+	gotype.MustRegister[Person]()
 
 	plan, err := gotype.PlanSchema(ctx, db, gotype.WithForce())
 	if err != nil {

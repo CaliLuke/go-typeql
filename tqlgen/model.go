@@ -2,7 +2,9 @@
 package tqlgen
 
 import (
+	"cmp"
 	"fmt"
+	"iter"
 	"strings"
 )
 
@@ -188,21 +190,12 @@ type RelatesSpec struct {
 	Meta []MetaSpec
 }
 
-// AccumulateInheritance propagates owns/plays from parent entities/relations
-// to their children, so each child has the complete set of fields. It returns
-// an error when the schema declares an inheritance cycle (e.g. `a sub b` and
-// `b sub a`), which would otherwise recurse forever. Types whose parent is not
-// defined in the schema are left as-is.
+// AccumulateInheritance copies owns and relates clauses to subtypes.
+// It keeps explicit plays declarations separate from inherited roles.
+// It returns an error for inheritance cycles and ignores unknown parents.
 func (s *ParsedSchema) AccumulateInheritance() error {
-	// Build lookup maps
-	entityMap := make(map[string]*EntitySpec)
-	for i := range s.Entities {
-		entityMap[s.Entities[i].Name] = &s.Entities[i]
-	}
-	relationMap := make(map[string]*RelationSpec)
-	for i := range s.Relations {
-		relationMap[s.Relations[i].Name] = &s.Relations[i]
-	}
+	entityMap := s.entityIndex()
+	relationMap := s.relationIndex()
 
 	// Propagate entity inheritance. The state map memoizes finished types so
 	// each type is merged exactly once, and flags in-progress types so cycles
@@ -315,4 +308,60 @@ func mergeRelates(parent, child []RelatesSpec) []RelatesSpec {
 	}
 	merged = append(merged, child...)
 	return merged
+}
+
+func (s *ParsedSchema) entityIndex() map[string]*EntitySpec {
+	index := make(map[string]*EntitySpec, len(s.Entities))
+	for i := range s.Entities {
+		index[s.Entities[i].Name] = &s.Entities[i]
+	}
+	return index
+}
+
+func (s *ParsedSchema) relationIndex() map[string]*RelationSpec {
+	index := make(map[string]*RelationSpec, len(s.Relations))
+	for i := range s.Relations {
+		index[s.Relations[i].Name] = &s.Relations[i]
+	}
+	return index
+}
+
+type roleLookupKey struct {
+	relation string
+	role     string
+}
+
+// roleLineage follows role renames from the subtype to the declaring relation.
+func roleLineage(relations map[string]*RelationSpec, relation string, role RelatesSpec) iter.Seq[roleLookupKey] {
+	return func(yield func(roleLookupKey) bool) {
+		name, label, alias := relation, role.Role, role.AsParent
+		visited := make(map[string]bool)
+		for name != "" && !visited[name] {
+			visited[name] = true
+			if !yield(roleLookupKey{name, label}) {
+				return
+			}
+			current := relations[name]
+			if current == nil {
+				return
+			}
+			name = current.Parent
+			// An inherited clause retains AsParent. Apply the rename only
+			// where the role first appears under its new name.
+			next := cmp.Or(alias, label)
+			alias = ""
+			if parent := relations[name]; parent != nil {
+				for _, p := range parent.Relates {
+					if p.Role == label {
+						next, alias = label, p.AsParent
+						break
+					}
+					if p.Role == next {
+						alias = p.AsParent
+					}
+				}
+			}
+			label = next
+		}
+	}
 }

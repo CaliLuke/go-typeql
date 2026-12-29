@@ -17,8 +17,8 @@ Go ORM for TypeDB 3.x. Wraps the Rust driver via CGo FFI. Module: `github.com/Ca
 ## Commands
 
 ```bash
-# Unit tests (738 tests, no DB or CGo needed)
-go test ./ast/... ./given/... ./gotype/... ./tqlgen/...
+# Unit tests (793 tests, no DB or CGo needed)
+go test ./...
 
 # Single test
 go test -run TestManager_Insert ./gotype/...
@@ -27,7 +27,7 @@ go test -run TestManager_Insert ./gotype/...
 # ALWAYS run these after changes — not just unit tests.
 # When the user says "test" or "run tests", run ALL tests (unit + integration).
 docker compose up -d
-TEST_DB_ADDRESS=localhost:1730 TYPEDB_GO_COMPOSE_PORT_MAP=1 go test -tags "cgo,typedb,integration" ./driver/... ./gotype/...
+TEST_DB_ADDRESS=localhost:1730 TYPEDB_GO_COMPOSE_PORT_MAP=1 go test -count=1 -tags "cgo,typedb,integration" ./ast/... ./driver/... ./gotype/...
 
 # Build Rust FFI library
 make build-rust
@@ -45,10 +45,11 @@ golangci-lint run ./...         # Comprehensive linter (50+ checks)
 make install-typeql-check
 ```
 
-The `check.sh` script is the single entry point for pre-push verification. Scope is unit
-packages (`ast/`, `gotype/`, `tqlgen/`, `cmd/`, `internal/`) — `driver/` needs CGo + a built
-Rust lib and is covered by `make test-integration` and `/release-checks`. Non-blocking reports
-(`dupl`, `gocyclo`) print at the end as tracked metrics, not gates.
+Run `./check.sh` before each push. It runs unit tests and lint.
+If the Rust library is present, it also runs tagged lint for `ast/`, `driver/`, and `gotype/`.
+Run `make test-integration` for the live TypeDB tests.
+The production limits for duplication and complexity block a release.
+The final reports include test code and do not block a release.
 
 **TypeQL syntax gates:** generated TypeQL is validated with the official `typeql-check` CLI
 (soft dependency — see `internal/typeqlcheck` and docs/TESTING.md). When emitting new or changed

@@ -19,11 +19,7 @@ type RwItem struct {
 }
 
 func TestIntegration_NonReservedTypeQLWords(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		if err := gotype.Register[RwItem](); err != nil {
-			t.Fatalf("Register: %v", err)
-		}
-	})
+	db := setupTestDBWith(t, gotype.Register[RwItem])
 	ctx := context.Background()
 	mgr := gotype.MustNewManager[RwItem](db)
 	one, two, v := 1, 2, "x"

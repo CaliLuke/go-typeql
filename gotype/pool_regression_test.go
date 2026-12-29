@@ -379,3 +379,43 @@ func TestConnPool_CloseRaceStress(t *testing.T) {
 		mu.Unlock()
 	}
 }
+
+func TestConnPool_CancelDuringValidationReturnsConnection(t *testing.T) {
+	conn := newBlockingIsOpenConn(1)
+	pool, err := NewConnPool(PoolConfig{MinSize: 1, MaxSize: 1}, func() (Conn, error) { return conn, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := pool.Get(ctx)
+		done <- err
+	}()
+	<-conn.started
+	cancel()
+	close(conn.release)
+	if err := <-done; !errors.Is(err, context.Canceled) || pool.Stats().Available != 1 {
+		t.Fatalf("err=%v stats=%+v", err, pool.Stats())
+	}
+}
+
+func TestConnPool_NilFactoryResult(t *testing.T) {
+	for _, conn := range []Conn{nil, (*poolMockConn)(nil)} {
+		factory := func() (Conn, error) { return conn, nil }
+		if _, err := NewConnPool(PoolConfig{MinSize: 1}, factory); err == nil {
+			t.Fatalf("prewarm accepted nil %T", conn)
+		}
+		pool, err := NewConnPool(PoolConfig{MaxSize: 1}, factory)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = pool.Get(t.Context())
+		pool.Close()
+		if err == nil || pool.Stats().Total != 0 {
+			t.Fatalf("nil %T: err=%v stats=%+v", conn, err, pool.Stats())
+		}
+	}
+}

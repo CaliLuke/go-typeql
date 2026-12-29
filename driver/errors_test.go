@@ -4,6 +4,7 @@ package driver
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -44,5 +45,19 @@ func TestWithQuery_PreservesCallbackErrorIdentity(t *testing.T) {
 	err := withQuery(want, "match $x isa thing;")
 	if !errors.Is(err, want) {
 		t.Fatalf("callback error identity was lost: %v", err)
+	}
+}
+
+func TestWithQueryKeepsWrappedDriverErrors(t *testing.T) {
+	cause := &DriverError{Message: "failed"}
+	wrapped := fmt.Errorf("consume row: %w", cause)
+	for _, err := range []error{cause, wrapped} {
+		got := withQuery(err, "query")
+		if !errors.Is(got, err) || !errors.Is(got, cause) || !strings.HasPrefix(got.Error(), err.Error()) {
+			t.Fatalf("lost error context for %v: %v", err, got)
+		}
+	}
+	if cause.Query != "" {
+		t.Fatal("withQuery changed the original error")
 	}
 }

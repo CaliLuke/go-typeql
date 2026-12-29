@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"unicode"
 )
 
 // FunctionQuery builds and executes a call of one function that returns a
@@ -49,6 +50,25 @@ func (fq *FunctionQuery) Build() string {
 
 // Execute runs the function query and returns the raw results.
 func (fq *FunctionQuery) Execute(ctx context.Context) ([]map[string]any, error) {
+	for part := range strings.SplitSeq(fq.funcName, "::") {
+		if !validFunctionPart(strings.TrimSpace(part)) {
+			return nil, fmt.Errorf("invalid function name %q", fq.funcName)
+		}
+	}
 	query := fq.Build()
 	return fq.db.ExecuteRead(ctx, query)
+}
+
+// Accept Unicode identifiers and leading underscores in function names.
+// TypeDB checks the exact identifier grammar.
+func validFunctionPart(part string) bool {
+	for i, r := range part {
+		if r == '_' || unicode.IsLetter(r) || unicode.In(r, unicode.Nl, unicode.Other_ID_Start) {
+			continue
+		}
+		if i == 0 || (r != '-' && !unicode.In(r, unicode.Mn, unicode.Mc, unicode.Nd, unicode.Pc, unicode.Other_ID_Continue, unicode.Join_Control)) {
+			return false
+		}
+	}
+	return part != ""
 }

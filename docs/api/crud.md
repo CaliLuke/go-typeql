@@ -35,9 +35,14 @@ no value for that attribute, as with `Insert`. It maps returned IIDs by key
 rather than result order and assigns them only after successful completion.
 Relations, decimals, list fields, and custom `Tx` implementations without typed
 row support use the compatible one-query-per-instance path. Both paths keep
-the transaction atomic. `PutMany` also uses one transaction but has its own
-query behavior: it still uses one query per instance when an optional value is
-absent.
+the transaction atomic.
+
+If you bind a manager to a transaction, all batch methods use that transaction.
+The caller controls commit and rollback. The manager sets IIDs after a successful batch.
+If you roll back the transaction, discard those IIDs.
+If a relation has a missing role player, the write returns an error.
+If you own the transaction, roll it back after any batch error.
+If the manager opens the transaction, it sets IIDs only after commit.
 
 Insert and Put (and their Many variants) validate key attributes before writing: a
 zero-value key (`""`, `0`, nil pointer) returns a `*KeyAttributeError` instead of
@@ -87,16 +92,17 @@ Updates a previously fetched instance. The instance must have a valid IID from a
 
 Deletes an instance by its IID. By default, deleting a non-existent instance is a no-op.
 
-With `WithStrict()`, delete pre-checks existence and returns an error if the instance is not found:
+With `WithStrict()`, the manager checks the IID in the same write transaction as the delete.
+If the instance does not exist, the manager returns an error.
 
 ```go
 err := persons.Delete(ctx, alice, gotype.WithStrict())
 ```
 
-`DeleteMany` deletes distinct IIDs in groups of up to 32 within one write
-transaction. Strict mode checks existence in bounded groups before writing;
-the first missing input is reported without deleting any rows. Repeated IIDs
-are checked and deleted once.
+`DeleteMany` deletes distinct IIDs in groups of up to 32 in one write
+transaction. Strict mode checks all groups before the first delete.
+If an IID is missing, the manager reports the first missing input and deletes no rows.
+The manager checks and deletes each IID only once.
 
 ## Put (Upsert)
 
@@ -112,7 +118,7 @@ persons.Put(ctx, &Person{Name: "Alice", Email: "alice@newdomain.com"})
 For keyed models, `Put` fetches the IID in the same query as the upsert, avoiding
 a second key-match query. Keyless relations retain their existing behavior and
 do not receive an IID from `Put`. `PutMany` upserts multiple instances in one
-transaction; IIDs are assigned only after commit.
+transaction.
 When all rows are scalar entities with one string key and the driver supports
 typed input rows, `PutMany` batches up to 32 rows per query and matches returned
 IIDs by key, regardless of result order. Duplicate keys, relations, and

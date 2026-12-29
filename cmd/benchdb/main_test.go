@@ -34,7 +34,7 @@ func TestInsertRunPreservesMetricSeries(t *testing.T) {
 	defer db.Close()
 	ctx := context.Background()
 	result := benchmarkResult{Package: "driver", Name: "BenchmarkNativeClosePolicies/checked", Samples: 5, Iterations: 100, NsPerOp: 220_000, BPerOp: 1200, AllocsPerOp: 20, Metrics: map[string]float64{"ns/op": 220_000, "B/op": 1200, "allocs/op": 20, "p95-ms": 2.7, "peak-pending": 9}}
-	id, err := insertRun(ctx, db, runRecord{StartedAt: time.Now(), FinishedAt: time.Now(), GoVersion: "test", GoOS: "darwin", GoArch: "arm64", Command: "go test"}, []benchmarkResult{result})
+	id, err := insertRun(ctx, db, runRecord{StartedAt: time.Now(), FinishedAt: time.Now(), GoVersion: "test", GoOS: "darwin", GoArch: "arm64", Command: "go test"}, []benchmarkResult{result}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,5 +165,33 @@ func TestBenchmarkEnvDropsPerfTrace(t *testing.T) {
 		if got[i] != want[i] {
 			t.Fatalf("benchmarkEnv = %v, want %v", got, want)
 		}
+	}
+}
+
+func TestResetPreservesHistoryOnInsertFailure(t *testing.T) {
+	db, err := openDB(filepath.Join(t.TempDir(), "bench.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := t.Context()
+	results := []benchmarkResult{{Name: "original", Metrics: map[string]float64{"ns/op": 10}}}
+	if _, err := insertRun(ctx, db, runRecord{}, results, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`CREATE TRIGGER reject_metric BEFORE INSERT ON benchmark_metrics
+		BEGIN SELECT RAISE(ABORT, 'forced failure'); END`); err != nil {
+		t.Fatal(err)
+	}
+	results[0].Name = "replacement"
+	if _, err := insertRun(ctx, db, runRecord{}, results, true); err == nil {
+		t.Fatal("expected insert failure")
+	}
+	var name string
+	err = db.QueryRow(`SELECT benchmark_name FROM benchmark_runs r
+		JOIN benchmark_results b ON r.id = b.run_id
+		JOIN benchmark_metrics m ON b.id = m.result_id`).Scan(&name)
+	if err != nil || name != "original" {
+		t.Fatalf("history after failed reset: name=%q err=%v", name, err)
 	}
 }

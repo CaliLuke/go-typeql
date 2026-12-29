@@ -74,16 +74,16 @@ type TargetDisease struct {
 // ---------------------------------------------------------------------------
 
 func setupDrugDB(t *testing.T) *gotype.Database {
-	return setupTestDBWith(t, func() {
-		_ = gotype.Register[Compound]()
-		_ = gotype.Register[Target]()
-		_ = gotype.Register[Disease]()
-		_ = gotype.Register[Trial]()
-		_ = gotype.Register[InteractsWith]()
-		_ = gotype.Register[Treats]()
-		_ = gotype.Register[TestedIn]()
-		_ = gotype.Register[TargetDisease]()
-	})
+	return setupTestDBWith(t,
+		gotype.Register[Compound],
+		gotype.Register[Target],
+		gotype.Register[Disease],
+		gotype.Register[Trial],
+		gotype.Register[InteractsWith],
+		gotype.Register[Treats],
+		gotype.Register[TestedIn],
+		gotype.Register[TargetDisease],
+	)
 }
 
 type drugFixture struct {

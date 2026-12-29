@@ -1,10 +1,5 @@
 //go:build cgo && typedb
 
-// Package driver provides Go bindings to the TypeDB Rust driver via CGo FFI.
-//
-// This package wraps a thin C FFI layer (driver/rust/) that itself wraps the
-// official typedb-driver Rust crate. Query results cross the FFI boundary as
-// JSON strings, avoiding complex C struct marshalling.
 package driver
 
 // #include "typedb_ffi.h"

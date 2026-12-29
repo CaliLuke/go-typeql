@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/CaliLuke/go-typeql/v3/ast"
 	"github.com/CaliLuke/go-typeql/v3/driver"
@@ -38,7 +39,7 @@ func dbAddress() string {
 	return "localhost:1729"
 }
 
-func setupTestDB(t *testing.T) (*driver.Driver, string) {
+func setupTestDB(t *testing.T) *driver.Transaction {
 	t.Helper()
 
 	addr := dbAddress()
@@ -47,272 +48,121 @@ func setupTestDB(t *testing.T) (*driver.Driver, string) {
 		t.Skipf("TypeDB not available at %s: %v", addr, err)
 	}
 
-	// Unique DB name per test
-	sanitized := strings.NewReplacer("/", "_", " ", "_", ".", "_").Replace(t.Name())
-	if len(sanitized) > 50 {
-		sanitized = sanitized[:50]
-	}
-	dbName := fmt.Sprintf("go_ast_integ_%s", strings.ToLower(sanitized))
+	t.Cleanup(drv.Close)
 
+	dbName := fmt.Sprintf("go_ast_integ_%d", time.Now().UnixNano())
 	dbm := drv.Databases()
-
-	exists, err := dbm.Contains(dbName)
-	if err != nil {
-		drv.Close()
-		t.Fatalf("checking database existence: %v", err)
-	}
-	if exists {
-		if err := dbm.Delete(dbName); err != nil {
-			drv.Close()
-			t.Fatalf("deleting old test database: %v", err)
-		}
-	}
-
 	if err := dbm.Create(dbName); err != nil {
-		drv.Close()
 		t.Fatalf("creating test database: %v", err)
 	}
 
-	// Register types and create schema
-	gotype.ClearRegistry()
-	_ = gotype.Register[Person]()
-	_ = gotype.Register[Company]()
-	_ = gotype.Register[Employment]()
-
-	schema := gotype.GenerateSchema()
-
-	tx, err := drv.Transaction(dbName, driver.Schema)
-	if err != nil {
-		drv.Close()
-		t.Fatalf("starting schema transaction: %v", err)
-	}
-
-	if _, err := tx.Query(schema); err != nil {
-		tx.Close()
-		drv.Close()
-		t.Fatalf("defining schema: %v\nschema:\n%s", err, schema)
-	}
-
-	if err := tx.Commit(); err != nil {
-		drv.Close()
-		t.Fatalf("committing schema: %v", err)
-	}
-
 	t.Cleanup(func() {
-		_ = dbm.Delete(dbName)
-		drv.Close()
+		if err := dbm.Delete(dbName); err != nil {
+			t.Errorf("delete database: %v", err)
+		}
 	})
-
-	return drv, dbName
-}
-
-// TestTypelessRelation verifies that typeless relation patterns compile to
-// valid TypeQL and execute successfully against TypeDB.
-func TestTypelessRelation(t *testing.T) {
-	drv, dbName := setupTestDB(t)
-
-	// Insert test data: two persons and an employment relation
-	tx, err := drv.Transaction(dbName, driver.Write)
-	if err != nil {
-		t.Fatalf("starting write transaction: %v", err)
+	gotype.ClearRegistry()
+	t.Cleanup(gotype.ClearRegistry)
+	for _, register := range []func() error{gotype.Register[Person], gotype.Register[Company], gotype.Register[Employment]} {
+		if err := register(); err != nil {
+			t.Fatal(err)
+		}
 	}
 
-	insertQuery := `
+	commit := func(kind driver.TransactionType, query string) {
+		t.Helper()
+		tx, err := drv.Transaction(dbName, kind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Close()
+		if _, err := tx.Query(query); err != nil {
+			t.Fatalf("query failed: %v\n%s", err, query)
+		}
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	commit(driver.Schema, gotype.GenerateSchema())
+	commit(driver.Write, `
 		insert
 		$alice isa person, has name "Alice", has email "alice@test.com";
 		$bob isa person, has name "Bob", has email "bob@test.com";
 		$acme isa company, has name "Acme Corp";
 		(employee: $alice, employer: $acme) isa employment;
-	`
+	`)
 
-	if _, err := tx.Query(insertQuery); err != nil {
-		tx.Close()
-		t.Fatalf("inserting test data: %v", err)
+	tx, err := drv.Transaction(dbName, driver.Read)
+	if err != nil {
+		t.Fatal(err)
 	}
+	t.Cleanup(tx.Close)
+	return tx
+}
 
-	if err := tx.Commit(); err != nil {
-		t.Fatalf("committing insert: %v", err)
-	}
-
-	// Now test typeless relation pattern: match any relation between Alice and any other entity
-	c := &ast.Compiler{}
-
+func TestTypelessRelation(t *testing.T) {
+	tx := setupTestDB(t)
+	roles := []ast.RolePlayer{ast.Role("employee", "$alice"), ast.Role("employer", "$other")}
+	links := []ast.RolePlayer{ast.Role("links", "$alice"), ast.Role("links", "$other")}
 	tests := []struct {
 		name        string
 		pattern     ast.Pattern
 		wantCompile string
 	}{
-		{
-			name: "typeless relation with role players",
-			pattern: ast.RelationPattern{
-				Variable: "$r",
-				TypeName: "",
-				RolePlayers: []ast.RolePlayer{
-					{Role: "employee", PlayerVar: "$alice"},
-					{Role: "employer", PlayerVar: "$other"},
-				},
-			},
-			wantCompile: "$r (employee: $alice, employer: $other)",
-		},
-		{
-			name: "typed relation with role players",
-			pattern: ast.RelationPattern{
-				Variable: "$r",
-				TypeName: "employment",
-				RolePlayers: []ast.RolePlayer{
-					{Role: "employee", PlayerVar: "$alice"},
-					{Role: "employer", PlayerVar: "$other"},
-				},
-			},
-			wantCompile: "$r isa employment (employee: $alice, employer: $other)",
-		},
-		{
-			name: "relation with links role players",
-			pattern: ast.RelationPattern{
-				Variable: "$r",
-				TypeName: "",
-				RolePlayers: []ast.RolePlayer{
-					{Role: "links", PlayerVar: "$alice"},
-					{Role: "links", PlayerVar: "$other"},
-				},
-			},
-			wantCompile: "$r, links ($alice), links ($other)",
-		},
+		{"typeless relation", ast.Relation("$r", "", roles), "$r (employee: $alice, employer: $other)"},
+		{"typed relation", ast.Relation("$r", "employment", roles), "$r isa employment (employee: $alice, employer: $other)"},
+		{"typeless links", ast.Relation("$r", "", links), "$r, links ($alice), links ($other)"},
+		{"anonymous links", ast.Relation("", "employment", links), "$_ isa employment, links ($alice), links ($other)"},
+		{"unlabeled roles", ast.Relation("$r", "employment", []ast.RolePlayer{ast.Role("", "$alice"), ast.Role("", "$other")}), "$r isa employment ($alice, $other)"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Compile the pattern
-			matchClause := ast.MatchClause{
-				Patterns: []ast.Pattern{
-					ast.EntityPattern{Variable: "$alice", TypeName: "person"},
-					ast.HasPattern{ThingVar: "$alice", AttrType: "name", AttrVar: "$n"},
-					ast.ValueComparisonPattern{Var: "$n", Operator: "==", Value: ast.LiteralValue{Val: "Alice", ValueType: "string"}},
-					tt.pattern,
-				},
-			}
-
-			compiled, err := c.Compile(matchClause)
+			query, err := (&ast.Compiler{}).Compile(ast.Match(
+				ast.Entity("$alice", "person", ast.Has("name", "$n")),
+				ast.AttributePattern{Variable: "$n", TypeName: "name", Value: ast.Str("Alice")},
+				ast.Entity("$other", "company"),
+				tt.pattern,
+			))
 			if err != nil {
-				t.Fatalf("compile error: %v", err)
+				t.Fatal(err)
 			}
-
-			t.Logf("Compiled query:\n%s", compiled)
-
-			// Verify compiled output contains expected pattern
-			if !strings.Contains(compiled, tt.wantCompile) {
-				t.Errorf("compiled query does not contain expected pattern %q:\n%s", tt.wantCompile, compiled)
+			if !strings.Contains(query, tt.wantCompile) {
+				t.Errorf("expected %q in query:\n%s", tt.wantCompile, query)
 			}
-
-			// Execute against TypeDB to verify syntax is valid
-			tx, err := drv.Transaction(dbName, driver.Read)
+			rows, err := tx.Query(query)
 			if err != nil {
-				t.Fatalf("starting read transaction: %v", err)
+				t.Fatalf("query failed: %v\n%s", err, query)
 			}
-			defer tx.Close()
-
-			query := compiled
-			_, err = tx.Query(query)
-
-			if err != nil {
-				t.Errorf("unexpected error executing query: %v\nquery:\n%s", err, query)
-			} else {
-				t.Logf("✓ Query executed successfully")
+			if len(rows) != 1 {
+				t.Fatalf("expected one employment, got %v", rows)
 			}
 		})
 	}
 }
 
-// TestTypelessRelationDiscovery tests using typeless relations to discover
-// edges between nodes without knowing the relation type (auto-k use case).
 func TestTypelessRelationDiscovery(t *testing.T) {
-	drv, dbName := setupTestDB(t)
-
-	// Insert test data
-	tx, err := drv.Transaction(dbName, driver.Write)
+	tx := setupTestDB(t)
+	query, err := (&ast.Compiler{}).CompileBatch([]ast.QueryNode{
+		ast.Match(
+			ast.Entity("$alice", "person", ast.Has("name", ast.Str("Alice"))),
+			ast.Relation("$r", "", []ast.RolePlayer{ast.Role("employee", "$alice")}),
+		),
+		ast.ReduceClause{Assignments: []ast.ReduceAssignment{{Variable: "$count", Expression: "count($r)"}}},
+	}, "")
 	if err != nil {
-		t.Fatalf("starting write transaction: %v", err)
+		t.Fatal(err)
 	}
-
-	insertQuery := `
-		insert
-		$alice isa person, has name "Alice", has email "alice@test.com";
-		$bob isa person, has name "Bob", has email "bob@test.com";
-		$acme isa company, has name "Acme Corp";
-		(employee: $alice, employer: $acme) isa employment;
-	`
-
-	if _, err := tx.Query(insertQuery); err != nil {
-		tx.Close()
-		t.Fatalf("inserting test data: %v", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		t.Fatalf("committing insert: %v", err)
-	}
-
-	// Discovery query: find any relation between Alice and other entities
-	// This demonstrates the auto-k use case: discover edges without knowing type
-	// Use reduce to count rather than fetch (TypeDB limitation with typeless patterns)
-	c := &ast.Compiler{}
-
-	matchClause := ast.Match(
-		// Match Alice
-		ast.Entity("$alice", "person", ast.Has("name", ast.Str("Alice"))),
-		// Match any relation involving Alice (typeless!)
-		ast.Relation("$r", "", []ast.RolePlayer{{Role: "employee", PlayerVar: "$alice"}}),
-	)
-
-	reduceClause := ast.ReduceClause{
-		Assignments: []ast.ReduceAssignment{{Variable: "$count", Expression: "count($r)"}},
-	}
-
-	query, err := c.CompileBatch([]ast.QueryNode{matchClause, reduceClause}, "")
-	if err != nil {
-		t.Fatalf("compile error: %v", err)
-	}
-
-	t.Logf("Discovery query:\n%s", query)
-
-	// Execute
-	tx, err = drv.Transaction(dbName, driver.Read)
-	if err != nil {
-		t.Fatalf("starting read transaction: %v", err)
-	}
-	defer tx.Close()
-
 	results, err := tx.Query(query)
 	if err != nil {
-		t.Fatalf("query execution failed: %v\nquery:\n%s", err, query)
+		t.Fatalf("query failed: %v\n%s", err, query)
 	}
-
-	t.Logf("✓ Discovery query executed successfully")
-	t.Logf("Results: %+v", results)
-
-	// Verify we found at least one relation (the employment we inserted)
-	if len(results) == 0 {
-		t.Error("expected count result")
-	} else if count, ok := results[0]["count"]; ok {
-		// Try different number types
-		var numVal float64
-		switch v := count.(type) {
-		case float64:
-			numVal = v
-		case int:
-			numVal = float64(v)
-		case int64:
-			numVal = float64(v)
-		default:
-			t.Errorf("unexpected count type %T: %+v", count, count)
-			return
-		}
-
-		if numVal > 0 {
-			t.Logf("✓ Discovered %.0f relation(s) using typeless pattern", numVal)
-		} else {
-			t.Error("expected count > 0")
-		}
-	} else {
-		t.Errorf("missing 'count' key in results: %+v", results)
+	if len(results) != 1 {
+		t.Fatalf("expected one count, got %v", results)
+	}
+	switch count := results[0]["count"]; count {
+	case 1, int64(1), float64(1):
+	default:
+		t.Fatalf("expected one relation, got %v (%T)", count, count)
 	}
 }

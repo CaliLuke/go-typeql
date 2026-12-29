@@ -1,4 +1,3 @@
-// Package ast provides builder helpers for ergonomic AST construction.
 package ast
 
 import (
@@ -233,6 +232,8 @@ func errValuef(format string, args ...any) Value {
 // kinds.
 func ValueFromGo(val any) Value {
 	switch v := val.(type) {
+	case Value:
+		return v
 	case nil:
 		return errValuef("cannot convert nil to a TypeQL value")
 	case string:

@@ -43,7 +43,7 @@ clean-rust:
 
 # Run all unit tests (no DB required)
 test-unit:
-	go test ./ast/... ./given/... ./gotype/... ./tqlgen/...
+	go test ./...
 
 # Run integration tests (requires TypeDB + built Rust library).
 # The repo compose maps host port 1730 -> container port 1729;
@@ -52,7 +52,7 @@ test-unit:
 test-integration:
 	TEST_DB_ADDRESS=$${TEST_DB_ADDRESS:-localhost:1730} \
 	TYPEDB_GO_COMPOSE_PORT_MAP=$${TYPEDB_GO_COMPOSE_PORT_MAP:-1} \
-	go test -tags "cgo,typedb,integration" ./driver/... ./gotype/...
+	go test -count=1 -tags "cgo,typedb,integration" ./ast/... ./driver/... ./gotype/...
 
 # --- Performance tracing (docs/PERFORMANCE_TRACING.md) ---
 # The repo runs its own logal collector with its own ports and database.
@@ -104,7 +104,7 @@ perf-workload: perf-logal-up
 	TYPEDB_GO_COMPOSE_PORT_MAP=$${TYPEDB_GO_COMPOSE_PORT_MAP:-1} \
 	go test -count=1 -v -tags "cgo,typedb,integration" -run '^TestPerfWorkload_' ./gotype/
 
-# Run all tests
+# Default to unit tests without a server
 test: test-unit
 
 # Run unit tests plus the benchmark recorder
@@ -116,7 +116,7 @@ bench:
 
 # Lint (fast — just vet)
 lint:
-	go vet ./ast/... ./given/... ./gotype/... ./tqlgen/...
+	go vet ./...
 
 # Full quality gates (unit scope): build, vet, goimports, tidy drift,
 # golangci-lint, staticcheck, tests + dupl/gocyclo reports.

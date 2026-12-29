@@ -200,11 +200,10 @@ avgAge, _ := persons.Query().
     Execute(ctx)
 ```
 
-Available: `Sum`, `Avg`, `Min`, `Max`, `Median`, `Std`, `Variance`.
-
-**TypeDB gotcha**: TypeDB uses `mean` (not `avg`) for average aggregation. The `Avg` method handles this mapping for you. TypeQL has no variance reducer, so `Variance` squares the result of `std`. TypeDB's `std` is the sample standard deviation, so `Variance` gives the sample variance.
-
-`AggregateSpec.Fn` accepts `sum`, `mean`, `avg`, `min`, `max`, `median`, `std`, `variance`, and `count`. Other names return an error, because the name goes into the query text.
+Use `Sum`, `Avg`, `Min`, `Max`, `Median`, `Std`, or `Variance`.
+`Variance` returns the sample variance. The ORM squares the standard deviation from TypeDB.
+For an `AggregateSpec`, both `avg` and `mean` use the TypeDB `mean` reducer.
+The result key keeps the function name that you supplied. You can also use `count` in an `AggregateSpec`. Other function names return an error.
 
 ### Multi-Aggregation
 

@@ -72,15 +72,15 @@ type ParkedAt struct {
 // ---------------------------------------------------------------------------
 
 func setupInteropDB(t *testing.T) *gotype.Database {
-	return setupTestDBWith(t, func() {
-		_ = gotype.Register[Car]()
-		_ = gotype.Register[Truck]()
-		_ = gotype.Register[Driver]()
-		_ = gotype.Register[Garage]()
-		_ = gotype.Register[Drives]()
-		_ = gotype.Register[DrivesTruck]()
-		_ = gotype.Register[ParkedAt]()
-	})
+	return setupTestDBWith(t,
+		gotype.Register[Car],
+		gotype.Register[Truck],
+		gotype.Register[Driver],
+		gotype.Register[Garage],
+		gotype.Register[Drives],
+		gotype.Register[DrivesTruck],
+		gotype.Register[ParkedAt],
+	)
 }
 
 type interopFixture struct {

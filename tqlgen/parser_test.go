@@ -1,7 +1,10 @@
 package tqlgen
 
 import (
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -779,32 +782,20 @@ func TestAccumulateInheritance(t *testing.T) {
 	}
 }
 
-func TestParseSchemaFile_Real(t *testing.T) {
-	// Parse the real schema.tql if it exists
-	schema, err := ParseSchemaFile("../schema.tql")
+func TestParseSchemaFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "schema.tql")
+	if _, err := ParseSchemaFile(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("missing schema: %v", err)
+	}
+	if err := os.WriteFile(path, []byte(testSchema), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	schema, err := ParseSchemaFile(path)
 	if err != nil {
-		t.Skipf("skipping real schema test: %v", err)
+		t.Fatal(err)
 	}
-
-	if len(schema.Attributes) == 0 {
-		t.Error("expected attributes from real schema")
-	}
-	if len(schema.Entities) == 0 {
-		t.Error("expected entities from real schema")
-	}
-	if len(schema.Relations) == 0 {
-		t.Error("expected relations from real schema")
-	}
-
-	// Verify specific known entities
-	entityNames := make(map[string]bool)
-	for _, e := range schema.Entities {
-		entityNames[e.Name] = true
-	}
-	for _, want := range []string{"project", "artifact", "persona", "user_story", "task"} {
-		if !entityNames[want] {
-			t.Errorf("expected entity %q in real schema", want)
-		}
+	if len(schema.Attributes) != 6 || len(schema.Entities) != 4 || len(schema.Relations) != 2 {
+		t.Fatalf("unexpected schema: %+v", schema)
 	}
 }
 

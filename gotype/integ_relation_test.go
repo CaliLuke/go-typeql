@@ -10,13 +10,13 @@ import (
 )
 
 func setupRelationDB(t *testing.T) *gotype.Database {
-	return setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-		_ = gotype.Register[Company]()
-		_ = gotype.Register[Employment]()
-		_ = gotype.Register[Friendship]()
-		_ = gotype.Register[Membership]()
-	})
+	return setupTestDBWith(t,
+		gotype.Register[Person],
+		gotype.Register[Company],
+		gotype.Register[Employment],
+		gotype.Register[Friendship],
+		gotype.Register[Membership],
+	)
 }
 
 func TestIntegration_Relation_SelfReferencing(t *testing.T) {
@@ -188,4 +188,27 @@ func TestIntegration_Relation_GetAll(t *testing.T) {
 	}
 
 	assertCount(t, ctx, empMgr, 3)
+}
+
+func TestIntegration_Relation_MissingPlayerRollsBackBatch(t *testing.T) {
+	db := setupRelationDB(t)
+	ctx := t.Context()
+	person := &Person{Name: "Ann", Email: "ann@test.com"}
+	company := &Company{Name: "Corp", Industry: "Tech"}
+	assertInsert(t, ctx, gotype.MustNewManager[Person](db), person)
+	assertInsert(t, ctx, gotype.MustNewManager[Company](db), company)
+	mgr := gotype.MustNewManager[Employment](db)
+	for _, write := range []func(context.Context, []*Employment) error{mgr.InsertMany, mgr.PutMany} {
+		rows := []*Employment{
+			{Employee: person, Employer: company, StartDate: "2024-01-01"},
+			{Employee: &Person{Name: "Missing"}, Employer: company, StartDate: "2024-01-02"},
+		}
+		if err := write(ctx, rows); err == nil {
+			t.Fatal("expected a missing player error")
+		}
+		if rows[0].GetIID() != "" {
+			t.Fatal("failed batch assigned an IID")
+		}
+		assertCount(t, ctx, mgr, 0)
+	}
 }

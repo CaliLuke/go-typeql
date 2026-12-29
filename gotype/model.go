@@ -1,4 +1,3 @@
-// Package gotype provides reflection-based mapping between Go types and TypeDB models.
 package gotype
 
 import (
@@ -404,8 +403,7 @@ func validateValueTypeOverride(valueType string, ft reflect.Type) error {
 // ToDict converts a registered model instance to a map[string]any using
 // TypeDB attribute names as keys. Includes "_iid" if set.
 func ToDict[T any](instance *T) (map[string]any, error) {
-	var zero T
-	t := reflect.TypeOf(zero)
+	t := reflect.TypeFor[T]()
 	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
@@ -470,8 +468,7 @@ func ToMatchQuery[T any](instance *T) (string, error) {
 }
 
 func lookupStrategy[T any]() (*ModelInfo, ModelStrategy, error) {
-	var zero T
-	t := reflect.TypeOf(zero)
+	t := reflect.TypeFor[T]()
 	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}

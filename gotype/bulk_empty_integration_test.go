@@ -15,7 +15,7 @@ func TestIntegration_BulkEmptyStrings(t *testing.T) {
 	for _, pooled := range []bool{false, true} {
 		for _, op := range []string{"insert", "put", "update", "update_with"} {
 			t.Run(fmt.Sprintf("pooled_%v/%s", pooled, op), func(t *testing.T) {
-				db := setupTestDBWith(t, func() { gotype.MustRegister[Company]() })
+				db := setupTestDBWith(t, gotype.Register[Company])
 				if pooled {
 					var err error
 					db, err = gotype.NewDatabaseWithPool(gotype.PoolConfig{MaxSize: 1}, db.Name(), func() (gotype.Conn, error) {

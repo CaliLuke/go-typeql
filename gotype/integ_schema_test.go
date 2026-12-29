@@ -21,7 +21,7 @@ func TestIntegration_SchemaAcceptedByTypeDB(t *testing.T) {
 
 func TestIntegration_SchemaHasKeyAnnotation(t *testing.T) {
 	gotype.ClearRegistry()
-	_ = gotype.Register[Person]()
+	gotype.MustRegister[Person]()
 
 	schema := gotype.GenerateSchema()
 	if !strings.Contains(schema, "@key") {
@@ -31,7 +31,7 @@ func TestIntegration_SchemaHasKeyAnnotation(t *testing.T) {
 
 func TestIntegration_SchemaHasUniqueAnnotation(t *testing.T) {
 	gotype.ClearRegistry()
-	_ = gotype.Register[Person]()
+	gotype.MustRegister[Person]()
 
 	schema := gotype.GenerateSchema()
 	if !strings.Contains(schema, "@unique") {
@@ -41,7 +41,7 @@ func TestIntegration_SchemaHasUniqueAnnotation(t *testing.T) {
 
 func TestIntegration_SchemaHasCardAnnotation(t *testing.T) {
 	gotype.ClearRegistry()
-	_ = gotype.Register[Person]()
+	gotype.MustRegister[Person]()
 
 	schema := gotype.GenerateSchema()
 	if !strings.Contains(schema, "@card(0..1)") {
@@ -51,7 +51,7 @@ func TestIntegration_SchemaHasCardAnnotation(t *testing.T) {
 
 func TestIntegration_SchemaAttributeValueTypes(t *testing.T) {
 	gotype.ClearRegistry()
-	_ = gotype.Register[TypeTest]()
+	gotype.MustRegister[TypeTest]()
 
 	schema := gotype.GenerateSchema()
 	for _, want := range []string{"value string", "value integer", "value double", "value boolean"} {
@@ -63,8 +63,8 @@ func TestIntegration_SchemaAttributeValueTypes(t *testing.T) {
 
 func TestIntegration_GenerateSchemaForSingleType(t *testing.T) {
 	gotype.ClearRegistry()
-	_ = gotype.Register[Person]()
-	_ = gotype.Register[Company]()
+	gotype.MustRegister[Person]()
+	gotype.MustRegister[Company]()
 
 	info, ok := gotype.Lookup("person")
 	if !ok {
@@ -81,11 +81,7 @@ func TestIntegration_GenerateSchemaForSingleType(t *testing.T) {
 }
 
 func TestIntegration_SchemaRoundTrip(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-		_ = gotype.Register[Company]()
-		_ = gotype.Register[Employment]()
-	})
+	db := setupTestDBDefault(t)
 
 	addr := dbAddress()
 	schemaStr := getSchemaString(t, addr, db.Name())

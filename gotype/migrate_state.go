@@ -1,4 +1,3 @@
-// Package gotype handles the persistence and tracking of schema migrations.
 package gotype
 
 import (
@@ -100,7 +99,7 @@ fetch {
 func (ms *MigrationState) IsApplied(ctx context.Context, hash string) (bool, error) {
 	query := fmt.Sprintf(`match
 $m isa migration-record, has migration-hash "%s";
-reduce $count = count($m);`, hash)
+reduce $count = count($m);`, escapeTQL(hash))
 
 	results, err := ms.db.ExecuteRead(ctx, query)
 	if err != nil {
@@ -109,7 +108,11 @@ reduce $count = count($m);`, hash)
 	if len(results) == 0 {
 		return false, nil
 	}
-	return extractCount(results[0]) > 0, nil
+	count, err := countFromResult(results[0])
+	if err != nil {
+		return false, fmt.Errorf("migration state: check applied: %w", err)
+	}
+	return count > 0, nil
 }
 
 // appliedAtLayouts are the datetime shapes migration state records come back

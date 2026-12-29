@@ -22,10 +22,7 @@ type Sensor struct {
 }
 
 func setupIntKeyDB(t *testing.T) *gotype.Database {
-	return setupTestDBWith(t, func() {
-		_ = gotype.Register[Sensor]()
-		_ = gotype.Register[Person]()
-	})
+	return setupTestDBWith(t, gotype.Register[Sensor], gotype.Register[Person])
 }
 
 func TestIntegration_IntegerKey_InsertAndQuery(t *testing.T) {

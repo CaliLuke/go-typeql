@@ -4,7 +4,6 @@ package gotype_test
 
 import (
 	"context"
-	"math"
 	"testing"
 
 	"github.com/CaliLuke/go-typeql/v3/gotype"
@@ -217,41 +216,19 @@ func TestIntegration_Query_ComplexPromotionCandidates(t *testing.T) {
 }
 
 func TestIntegration_Aggregate_Multiple(t *testing.T) {
-	// Ported from test_multiple_aggregations.
-	// Run multiple different aggregations on the same dataset.
-	mgr := setupAggDB(t)
-	ctx := context.Background()
-
-	sum, err := mgr.Query().Sum("age").Execute(ctx)
+	_, mgr := setupQueryDB(t)
+	values, err := mgr.Query().Aggregate(t.Context(),
+		gotype.AggregateSpec{Fn: "sum", Attr: "age"},
+		gotype.AggregateSpec{Fn: "avg", Attr: "age"},
+		gotype.AggregateSpec{Fn: "min", Attr: "age"},
+		gotype.AggregateSpec{Fn: "max", Attr: "age"})
 	if err != nil {
-		t.Fatalf("sum: %v", err)
+		t.Fatal(err)
 	}
-	avg, err := mgr.Query().Avg("age").Execute(ctx)
-	if err != nil {
-		t.Fatalf("avg: %v", err)
-	}
-	min, err := mgr.Query().Min("age").Execute(ctx)
-	if err != nil {
-		t.Fatalf("min: %v", err)
-	}
-	max, err := mgr.Query().Max("age").Execute(ctx)
-	if err != nil {
-		t.Fatalf("max: %v", err)
-	}
-
-	// Verify all aggregations are consistent.
-	// sum=118, avg=29.5, min=25, max=35
-	if sum != 118 {
-		t.Errorf("sum: expected 118, got %f", sum)
-	}
-	if math.Abs(avg-29.5) > 0.1 {
-		t.Errorf("avg: expected ~29.5, got %f", avg)
-	}
-	if min != 25 {
-		t.Errorf("min: expected 25, got %f", min)
-	}
-	if max != 35 {
-		t.Errorf("max: expected 35, got %f", max)
+	for key, want := range map[string]float64{"sum_age": 118, "avg_age": 29.5, "min_age": 25, "max_age": 35} {
+		if values[key] != want {
+			t.Errorf("%s = %v, want %v", key, values[key], want)
+		}
 	}
 }
 

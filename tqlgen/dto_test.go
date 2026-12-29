@@ -825,3 +825,39 @@ func TestBuildDTOData_ListRoles(t *testing.T) {
 
 	compileGenerated(t, out)
 }
+
+func TestDTOTimeImportFollowsGeneratedFields(t *testing.T) {
+	schema := &ParsedSchema{
+		Attributes: []AttributeSpec{{Name: "created", ValueType: "datetime"}},
+		Entities:   []EntitySpec{{Name: "item", Abstract: true, Owns: []OwnsSpec{{Attribute: "created"}}}},
+	}
+	for _, tc := range []struct {
+		name   string
+		config DTOConfig
+		want   bool
+	}{
+		{"skipped abstract", DTOConfig{SkipAbstract: true}, false},
+		{"abstract metadata only", DTOConfig{}, false},
+		{"composite from excluded entity", DTOConfig{
+			ExcludeEntities:   []string{"item"},
+			CompositeEntities: []CompositeEntityConfig{{Name: "Summary", Entities: []string{"item"}}},
+		}, true},
+		{"extra base field", DTOConfig{
+			ExcludeEntities: []string{"item"},
+			BaseStructs:     []BaseStructConfig{{SourceEntity: "item", BaseName: "BaseItem", ExtraFields: map[string]string{"date": "*time.Time"}}},
+		}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.config.PackageName = "dto"
+			data := BuildDTOData(schema, tc.config)
+			if data.NeedsTime != tc.want {
+				t.Fatalf("NeedsTime = %v, want %v", data.NeedsTime, tc.want)
+			}
+			var buf bytes.Buffer
+			if err := RenderDTO(&buf, data); err != nil {
+				t.Fatal(err)
+			}
+			compileGenerated(t, buf.String())
+		})
+	}
+}

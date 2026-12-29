@@ -1,4 +1,3 @@
-// Package gotype provides automated schema migration capabilities.
 package gotype
 
 import (

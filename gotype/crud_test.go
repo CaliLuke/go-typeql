@@ -669,7 +669,7 @@ func TestManager_UpdateMany_NoIID(t *testing.T) {
 
 func TestManager_Delete_Strict_NotFound(t *testing.T) {
 	registerTestTypes(t)
-	// Read tx for strict check returns count 0
+	// The strict check returns count 0.
 	readTx := &mockTx{
 		responses: [][]map[string]any{
 			{{"count": float64(0)}},
@@ -691,16 +691,8 @@ func TestManager_Delete_Strict_NotFound(t *testing.T) {
 
 func TestManager_Delete_Strict_Found(t *testing.T) {
 	registerTestTypes(t)
-	// Read tx for strict check returns count 1
-	readTx := &mockTx{
-		responses: [][]map[string]any{
-			{{"count": float64(1)}},
-		},
-	}
-	// Write tx for the actual delete
-	writeTx := &mockTx{}
-
-	conn := &mockConn{txs: []*mockTx{readTx, writeTx}}
+	tx := &mockTx{responses: [][]map[string]any{{{"count": float64(1)}}}}
+	conn := &mockConn{txs: []*mockTx{tx}}
 	db := NewDatabase(conn, "test_db")
 	mgr := MustNewManager[testPerson](db)
 
@@ -710,6 +702,9 @@ func TestManager_Delete_Strict_Found(t *testing.T) {
 	err := mgr.Delete(context.Background(), p, WithStrict())
 	if err != nil {
 		t.Fatalf("Delete strict (found) failed: %v", err)
+	}
+	if len(tx.queries) != 2 || !tx.committed {
+		t.Fatalf("expected count and delete in one transaction: %+v", tx)
 	}
 }
 
@@ -789,9 +784,9 @@ func TestManager_DeleteMany_StrictDeduplicatesAndReportsMissingIndex(t *testing.
 
 func TestManager_DeleteMany_StrictEquivalentIIDCase(t *testing.T) {
 	registerTestTypes(t)
-	readTx := &mockTx{responses: [][]map[string]any{{{"_iid": "0xab"}}}}
-	writeTx := &mockTx{}
-	mgr := MustNewManager[testPerson](NewDatabase(&mockConn{txs: []*mockTx{readTx, writeTx}}, "test_db"))
+	writeTx := &mockTx{responses: [][]map[string]any{{{"_iid": "0xab"}}}}
+
+	mgr := MustNewManager[testPerson](NewDatabase(&mockConn{txs: []*mockTx{writeTx}}, "test_db"))
 	first := &testPerson{}
 	first.SetIID("0xAB")
 	second := &testPerson{}
@@ -799,7 +794,7 @@ func TestManager_DeleteMany_StrictEquivalentIIDCase(t *testing.T) {
 	if err := mgr.DeleteMany(context.Background(), []*testPerson{first, second}, WithStrict()); err != nil {
 		t.Fatal(err)
 	}
-	if len(writeTx.queries) != 1 || !writeTx.committed {
+	if len(writeTx.queries) != 2 || !writeTx.committed {
 		t.Fatalf("expected one grouped delete, got %d queries; committed=%v", len(writeTx.queries), writeTx.committed)
 	}
 }
@@ -1046,8 +1041,7 @@ func TestNewManagerWithTx(t *testing.T) {
 
 	writeTx := &mockTx{
 		responses: [][]map[string]any{
-			nil, // insert
-			{{"_iid": map[string]any{"value": "0x999"}}}, // iid fetch
+			{{"_iid": map[string]any{"value": "0x999"}}},
 		},
 	}
 	conn := &mockConn{txs: []*mockTx{writeTx}}

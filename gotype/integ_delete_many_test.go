@@ -128,7 +128,7 @@ func TestIntegration_DeleteMany_StrictUppercaseIID(t *testing.T) {
 }
 
 func TestIntegration_DeleteMany_GroupedStrictDuplicates(t *testing.T) {
-	db := setupTestDBWith(t, func() { gotype.MustRegister[Company]() })
+	db := setupTestDBWith(t, gotype.Register[Company])
 	ctx := context.Background()
 	mgr := gotype.MustNewManager[Company](db)
 	rows := make([]*Company, 33)

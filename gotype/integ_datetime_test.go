@@ -18,9 +18,7 @@ type DatetimeEvent struct {
 }
 
 func setupDatetimeDB(t *testing.T) *gotype.Database {
-	return setupTestDBWith(t, func() {
-		_ = gotype.Register[DatetimeEvent]()
-	})
+	return setupTestDBWith(t, gotype.Register[DatetimeEvent])
 }
 
 // TestIntegration_DatetimeRoundTrip_NonUTC is the round-trip regression test

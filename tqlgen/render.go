@@ -1,11 +1,12 @@
-// Package tqlgen provides code generation from TypeQL schemas.
 package tqlgen
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"go/format"
 	"io"
+	"iter"
 	"os"
 	"strconv"
 	"strings"
@@ -61,24 +62,22 @@ func Render(w io.Writer, schema *ParsedSchema, cfg RenderConfig) error {
 // renderWithRolePlayerIndex allows regression tests to compare the complete
 // generated source and warning stream against the original scan path.
 func renderWithRolePlayerIndex(w io.Writer, schema *ParsedSchema, cfg RenderConfig, useIndex bool) error {
-	if cfg.PackageName == "" {
-		cfg.PackageName = "models"
-	}
-	if cfg.ModulePath == "" {
-		cfg.ModulePath = "github.com/CaliLuke/go-typeql/v3/gotype"
-	}
+	defaults := DefaultConfig()
+	cfg.PackageName = cmp.Or(cfg.PackageName, defaults.PackageName)
+	cfg.ModulePath = cmp.Or(cfg.ModulePath, defaults.ModulePath)
 
 	r := newRenderer(schema, cfg)
 	// Building an index is worthwhile only for repeated inherited-role scans
 	// over large schemas. Small/shallow schemas avoid its per-render cost.
 	if useIndex && r.needsRolePlayerIndex() {
-		r.rolePlayers = buildRolePlayerIndex(schema)
+		r.rolePlayers = buildRolePlayerIndex(schema, cfg.SkipAbstract)
 	}
 
 	// Build template context
 	data := &renderData{
-		PackageName: cfg.PackageName,
-		ModulePath:  cfg.ModulePath,
+		PackageName:   cfg.PackageName,
+		ModulePath:    cfg.ModulePath,
+		SchemaVersion: docComment(cfg.SchemaVersion),
 	}
 
 	if cfg.Enums {
@@ -98,14 +97,14 @@ func renderWithRolePlayerIndex(w io.Writer, schema *ParsedSchema, cfg RenderConf
 		if cfg.SkipAbstract && e.Abstract {
 			continue
 		}
-		data.Entities = append(data.Entities, r.buildEntityCtx(e))
+		data.Models = append(data.Models, r.buildEntityCtx(e))
 	}
 
 	for _, rel := range schema.Relations {
 		if cfg.SkipAbstract && rel.Abstract {
 			continue
 		}
-		data.Relations = append(data.Relations, r.buildRelationCtx(rel))
+		data.Models = append(data.Models, r.buildRelationCtx(rel))
 	}
 
 	// TypeQL functions have no Go codegen; say so instead of dropping them
@@ -115,7 +114,6 @@ func renderWithRolePlayerIndex(w io.Writer, schema *ParsedSchema, cfg RenderConf
 	}
 
 	data.NeedsTime = r.needsTime
-	data.NeedsGotype = len(data.Entities)+len(data.Relations) > 0
 
 	if err := checkNameCollisions(data); err != nil {
 		return err
@@ -159,29 +157,77 @@ type renderer struct {
 	needsTime   bool
 }
 
-type roleLookupKey struct {
-	relation string
-	role     string
+type rolePlayer struct {
+	name, parent string
+	plays        []PlaysSpec
+	abstract     bool
 }
 
-// buildRolePlayerIndex keeps the first entity match before the first relation
-// match, in source order, just like findPlays. It is scoped to one render.
-func buildRolePlayerIndex(schema *ParsedSchema) map[roleLookupKey]string {
-	index := make(map[roleLookupKey]string)
-	for _, entity := range schema.Entities {
-		for _, play := range entity.Plays {
-			key := roleLookupKey{play.Relation, play.Role}
-			if _, exists := index[key]; !exists {
-				index[key] = entity.Name
+func (s *ParsedSchema) players(yield func(rolePlayer) bool) {
+	for i := range s.Entities {
+		e := &s.Entities[i]
+		if !yield(rolePlayer{e.Name, e.Parent, e.Plays, e.Abstract}) {
+			return
+		}
+	}
+	for i := range s.Relations {
+		r := &s.Relations[i]
+		if !yield(rolePlayer{r.Name, r.Parent, r.Plays, r.Abstract}) {
+			return
+		}
+	}
+}
+
+// roleBindings visits explicit players first in schema order. If the
+// generator omits abstract types, their concrete subtypes are fallbacks.
+// Do not change Plays. A child can redeclare its parent's role.
+func (s *ParsedSchema) roleBindings(skipAbstract bool) iter.Seq2[roleLookupKey, string] {
+	return func(yield func(roleLookupKey, string) bool) {
+		var abstracts map[string]rolePlayer
+		for player := range s.players {
+			if skipAbstract && player.abstract {
+				if abstracts == nil {
+					abstracts = make(map[string]rolePlayer)
+				}
+				abstracts[player.name] = player
+				continue
+			}
+			for _, p := range player.plays {
+				if !yield(roleLookupKey{p.Relation, p.Role}, player.name) {
+					return
+				}
+			}
+		}
+		if len(abstracts) == 0 {
+			return
+		}
+		for player := range s.players {
+			if player.abstract {
+				continue
+			}
+			name := player.parent
+			// Bound the walk even for a hand-built schema with a cycle.
+			for range len(abstracts) {
+				parent, ok := abstracts[name]
+				if !ok {
+					break
+				}
+				for _, p := range parent.plays {
+					if !yield(roleLookupKey{p.Relation, p.Role}, player.name) {
+						return
+					}
+				}
+				name = parent.parent
 			}
 		}
 	}
-	for _, relation := range schema.Relations {
-		for _, play := range relation.Plays {
-			key := roleLookupKey{play.Relation, play.Role}
-			if _, exists := index[key]; !exists {
-				index[key] = relation.Name
-			}
+}
+
+func buildRolePlayerIndex(schema *ParsedSchema, skipAbstract bool) map[roleLookupKey]string {
+	index := make(map[roleLookupKey]string)
+	for key, player := range schema.roleBindings(skipAbstract) {
+		if index[key] == "" {
+			index[key] = player
 		}
 	}
 	return index
@@ -192,7 +238,7 @@ func newRenderer(schema *ParsedSchema, cfg RenderConfig) *renderer {
 		cfg:       cfg,
 		schema:    schema,
 		attrSpecs: make(map[string]AttributeSpec, len(schema.Attributes)),
-		relations: make(map[string]*RelationSpec, len(schema.Relations)),
+		relations: schema.relationIndex(),
 		structs:   make(map[string]bool, len(schema.Structs)),
 		warnTo:    cfg.WarnWriter,
 	}
@@ -202,9 +248,6 @@ func newRenderer(schema *ParsedSchema, cfg RenderConfig) *renderer {
 	for _, a := range schema.Attributes {
 		r.attrSpecs[a.Name] = a
 	}
-	for i := range schema.Relations {
-		r.relations[schema.Relations[i].Name] = &schema.Relations[i]
-	}
 	for _, s := range schema.Structs {
 		r.structs[s.Name] = true
 	}
@@ -212,7 +255,7 @@ func newRenderer(schema *ParsedSchema, cfg RenderConfig) *renderer {
 }
 
 // needsRolePlayerIndex conservatively selects the measured deep, role-heavy
-// case; ordinary renders keep the allocation-free declaration scan.
+// case; ordinary renders use the declaration scan.
 func (r *renderer) needsRolePlayerIndex() bool {
 	if len(r.schema.Entities) < 64 {
 		return false
@@ -254,14 +297,13 @@ func (r *renderer) warnf(format string, args ...any) {
 // --- Template context types ---
 
 type renderData struct {
-	PackageName string
-	ModulePath  string
-	NeedsTime   bool
-	NeedsGotype bool
-	Enums       []enumCtx
-	Structs     []structCtx
-	Entities    []entityCtx
-	Relations   []relationCtx
+	PackageName   string
+	ModulePath    string
+	NeedsTime     bool
+	SchemaVersion string
+	Enums         []enumCtx
+	Structs       []structCtx
+	Models        []modelCtx
 }
 
 type enumCtx struct {
@@ -277,32 +319,15 @@ type enumValueCtx struct {
 	Value  string // e.g. "proposed"
 }
 
-type metaCtx struct {
-	Key   string
-	Value string
-}
-
-type entityCtx struct {
-	GoName             string
-	TypeName           string // TypeDB name
-	BaseTag            string // struct tag on the embedded base, if any
-	Abstract           bool
-	Comment            string
-	MetaComments       []string
-	SchemaMeta         []metaCtx
-	InheritanceComment string
-	SchemaDoc          string
-	Fields             []fieldCtx
-}
-
-type relationCtx struct {
+type modelCtx struct {
+	Kind               string
+	Base               string
+	BaseTag            string
 	GoName             string
 	TypeName           string
-	BaseTag            string // struct tag on the embedded base, if any
-	Abstract           bool
 	Comment            string
 	MetaComments       []string
-	SchemaMeta         []metaCtx
+	SchemaMeta         []MetaSpec
 	InheritanceComment string
 	SchemaDoc          string
 	Roles              []roleCtx
@@ -331,7 +356,6 @@ type roleCtx struct {
 	GoName       string
 	GoType       string
 	Tag          string
-	PlayerType   string // Go type of the role player
 	RoleName     string // TypeDB role name (source label)
 	Unresolved   bool   // no player found; field is emitted as a comment
 	Comment      string
@@ -394,7 +418,7 @@ func (r *renderer) buildStructCtx(s StructSpec) structCtx {
 			goType = "*" + goType
 		}
 		ctx.Fields = append(ctx.Fields, fieldCtx{
-			GoName:       goFieldName(f.Name, cfg),
+			GoName:       goTypeName(f.Name, cfg),
 			GoType:       goType,
 			Tag:          structTagLiteral(fmt.Sprintf(`typedb:%s`, strconv.Quote(f.Name))),
 			AttrName:     f.Name,
@@ -429,53 +453,34 @@ func structGoFieldType(f StructFieldSpec, structNames map[string]bool, cfg Rende
 	return typeDBToGoStrict(f.ValueType)
 }
 
-func (r *renderer) buildEntityCtx(e EntitySpec) entityCtx {
-	cfg := r.cfg
-	ctx := entityCtx{
-		GoName:       goTypeName(e.Name, cfg),
-		TypeName:     e.Name,
-		Abstract:     e.Abstract,
-		MetaComments: metaComments(e.Meta),
-		SchemaMeta:   schemaMeta(e.Meta),
-		SchemaDoc:    e.Doc,
-	}
-	ctx.BaseTag = baseTypeTag(ctx.GoName, e.Name)
-	if e.Doc != "" {
-		ctx.Comment = docComment(e.Doc)
-	}
-	if e.Parent != "" {
-		ctx.InheritanceComment = fmt.Sprintf("%s inherits from %s.", ctx.GoName, e.Parent)
-	}
-
-	for _, o := range e.Owns {
-		ctx.Fields = append(ctx.Fields, r.buildFieldCtx(o, fmt.Sprintf("entity %q", e.Name)))
-	}
-
+func (r *renderer) buildEntityCtx(e EntitySpec) modelCtx {
+	ctx := modelCtx{Kind: "entity", Base: "BaseEntity", TypeName: e.Name, SchemaDoc: e.Doc, SchemaMeta: e.Meta}
+	r.populateModel(&ctx, e.Parent, e.Owns)
 	return ctx
 }
 
-func (r *renderer) buildRelationCtx(rel RelationSpec) relationCtx {
+func (r *renderer) populateModel(ctx *modelCtx, parent string, owns []OwnsSpec) {
+	ctx.GoName = goTypeName(ctx.TypeName, r.cfg)
+	ctx.BaseTag = baseTypeTag(ctx.GoName, ctx.TypeName)
+	ctx.Comment = docComment(ctx.SchemaDoc)
+	ctx.MetaComments = metaComments(ctx.SchemaMeta)
+	if parent != "" {
+		ctx.InheritanceComment = fmt.Sprintf("%s inherits from %s.", ctx.GoName, parent)
+	}
+	owner := fmt.Sprintf("%s %q", ctx.Kind, ctx.TypeName)
+	for _, o := range owns {
+		ctx.Fields = append(ctx.Fields, r.buildFieldCtx(o, owner))
+	}
+}
+
+func (r *renderer) buildRelationCtx(rel RelationSpec) modelCtx {
 	cfg := r.cfg
-	ctx := relationCtx{
-		GoName:       goTypeName(rel.Name, cfg),
-		TypeName:     rel.Name,
-		Abstract:     rel.Abstract,
-		MetaComments: metaComments(rel.Meta),
-		SchemaMeta:   schemaMeta(rel.Meta),
-		SchemaDoc:    rel.Doc,
-	}
-	ctx.BaseTag = baseTypeTag(ctx.GoName, rel.Name)
-	if rel.Doc != "" {
-		ctx.Comment = docComment(rel.Doc)
-	}
-	if rel.Parent != "" {
-		ctx.InheritanceComment = fmt.Sprintf("%s inherits from %s.", ctx.GoName, rel.Parent)
-	}
+	ctx := modelCtx{Kind: "relation", Base: "BaseRelation", TypeName: rel.Name, SchemaDoc: rel.Doc, SchemaMeta: rel.Meta}
 
 	// Build role player type lookup from relation's relates + entity/relation plays
 	for _, rs := range rel.Relates {
 		role := roleCtx{
-			GoName:       goFieldName(rs.Role, cfg),
+			GoName:       goTypeName(rs.Role, cfg),
 			Tag:          fmt.Sprintf("`typedb:\"role:%s\"`", rs.Role),
 			RoleName:     rs.Role,
 			Comment:      docComment(rs.Doc),
@@ -486,14 +491,14 @@ func (r *renderer) buildRelationCtx(rel RelationSpec) relationCtx {
 		// relation's ancestor chain and role overrides (relates X as Y).
 		playerType := r.findRolePlayer(rel, rs)
 		if playerType != "" {
-			role.PlayerType = goTypeName(playerType, cfg)
+			player := goTypeName(playerType, cfg)
 			// List roles (relates role[]) and roles whose cardinality allows
 			// more than one player become slices, mirroring how multi-valued
 			// ownerships are handled in buildFieldCtx.
 			if rs.IsList || cardAllowsMany(rs.Card) {
-				role.GoType = "[]*" + role.PlayerType
+				role.GoType = "[]*" + player
 			} else {
-				role.GoType = "*" + role.PlayerType
+				role.GoType = "*" + player
 			}
 		} else {
 			// Never invent a Go type name: emit the field as a comment so the
@@ -506,9 +511,7 @@ func (r *renderer) buildRelationCtx(rel RelationSpec) relationCtx {
 		ctx.Roles = append(ctx.Roles, role)
 	}
 
-	for _, o := range rel.Owns {
-		ctx.Fields = append(ctx.Fields, r.buildFieldCtx(o, fmt.Sprintf("relation %q", rel.Name)))
-	}
+	r.populateModel(&ctx, rel.Parent, rel.Owns)
 
 	return ctx
 }
@@ -516,7 +519,7 @@ func (r *renderer) buildRelationCtx(rel RelationSpec) relationCtx {
 func (r *renderer) buildFieldCtx(o OwnsSpec, owner string) fieldCtx {
 	cfg := r.cfg
 	f := fieldCtx{
-		GoName:       goFieldName(o.Attribute, cfg),
+		GoName:       goTypeName(o.Attribute, cfg),
 		AttrName:     o.Attribute,
 		Comment:      docComment(o.Doc),
 		MetaComments: metaComments(o.Meta),
@@ -618,32 +621,28 @@ func checkNameCollisions(data *renderData) error {
 			}
 		}
 	}
-	for _, e := range data.Entities {
-		if err := claim(top, e.GoName, fmt.Sprintf("entity %q", e.TypeName)); err != nil {
+	for _, model := range data.Models {
+		owner := fmt.Sprintf("%s %q", model.Kind, model.TypeName)
+		if err := claim(top, model.GoName, owner); err != nil {
 			return err
 		}
-		fields := make(map[string]string)
-		for _, f := range e.Fields {
-			if err := claim(fields, f.GoName, fmt.Sprintf("attribute %q on entity %q", f.AttrName, e.TypeName)); err != nil {
-				return err
-			}
+		fields := map[string]string{model.Base: "embedded gotype." + model.Base}
+		if model.SchemaDoc != "" {
+			fields["SchemaDoc"] = "generated SchemaDoc method"
 		}
-	}
-	for _, rel := range data.Relations {
-		if err := claim(top, rel.GoName, fmt.Sprintf("relation %q", rel.TypeName)); err != nil {
-			return err
+		if len(model.SchemaMeta) > 0 {
+			fields["SchemaMeta"] = "generated SchemaMeta method"
 		}
-		fields := make(map[string]string)
-		for _, role := range rel.Roles {
+		for _, role := range model.Roles {
 			if role.Unresolved {
-				continue // emitted as a comment, not a declaration
+				continue
 			}
-			if err := claim(fields, role.GoName, fmt.Sprintf("role %q on relation %q", role.RoleName, rel.TypeName)); err != nil {
+			if err := claim(fields, role.GoName, fmt.Sprintf("role %q on %s", role.RoleName, owner)); err != nil {
 				return err
 			}
 		}
-		for _, f := range rel.Fields {
-			if err := claim(fields, f.GoName, fmt.Sprintf("attribute %q on relation %q", f.AttrName, rel.TypeName)); err != nil {
+		for _, f := range model.Fields {
+			if err := claim(fields, f.GoName, fmt.Sprintf("attribute %q on %s", f.AttrName, owner)); err != nil {
 				return err
 			}
 		}
@@ -666,17 +665,6 @@ func metaComments(meta []MetaSpec) []string {
 	return comments
 }
 
-func schemaMeta(meta []MetaSpec) []metaCtx {
-	if len(meta) == 0 {
-		return nil
-	}
-	entries := make([]metaCtx, 0, len(meta))
-	for _, item := range meta {
-		entries = append(entries, metaCtx(item))
-	}
-	return entries
-}
-
 func structTagLiteral(tag string) string {
 	if strings.Contains(tag, "`") {
 		return strconv.Quote(tag)
@@ -692,60 +680,21 @@ func structTagLiteral(tag string) string {
 // `employer` role on a `management sub employment` relation (issue #40).
 // It returns "" when no player is found.
 func (r *renderer) findRolePlayer(rel RelationSpec, role RelatesSpec) string {
-	relName := rel.Name
-	roleName := role.Role
-	parentRole := role.AsParent
-	visited := make(map[string]bool)
-	for relName != "" && !visited[relName] {
-		visited[relName] = true
-		if p := r.findPlays(relName, roleName); p != "" {
-			return p
-		}
-		cur, ok := r.relations[relName]
-		if !ok {
-			break
-		}
-		// Ascend to the parent relation; the role keeps its name unless this
-		// level renamed it with `relates X as Y`.
-		relName = cur.Parent
-		if parentRole != "" {
-			roleName = parentRole
-		}
-		parentRole = ""
-		if parent, ok := r.relations[relName]; ok {
-			for _, rr := range parent.Relates {
-				if rr.Role == roleName {
-					parentRole = rr.AsParent
-					break
-				}
-			}
+	for key := range roleLineage(r.relations, rel.Name, role) {
+		if player := r.findPlays(key); player != "" {
+			return player
 		}
 	}
 	return ""
 }
 
-func (r *renderer) findPlays(relName, roleName string) string {
+func (r *renderer) findPlays(key roleLookupKey) string {
 	if r.rolePlayers != nil {
-		return r.rolePlayers[roleLookupKey{relName, roleName}]
+		return r.rolePlayers[key]
 	}
-	return findPlays(relName, roleName, r.schema)
-}
-
-// findPlays returns the name of the first entity or relation declaring
-// `plays relName:roleName`.
-func findPlays(relName, roleName string, schema *ParsedSchema) string {
-	for _, e := range schema.Entities {
-		for _, p := range e.Plays {
-			if p.Relation == relName && p.Role == roleName {
-				return e.Name
-			}
-		}
-	}
-	for _, rel := range schema.Relations {
-		for _, p := range rel.Plays {
-			if p.Relation == relName && p.Role == roleName {
-				return rel.Name
-			}
+	for candidate, player := range r.schema.roleBindings(r.cfg.SkipAbstract) {
+		if candidate == key {
+			return player
 		}
 	}
 	return ""
@@ -804,10 +753,6 @@ func goTypeName(name string, cfg RenderConfig) string {
 	return ToPascalCase(name)
 }
 
-func goFieldName(name string, cfg RenderConfig) string {
-	return goTypeName(name, cfg)
-}
-
 // typeDBToGo maps a TypeDB value type to its Go equivalent, defaulting to
 // string for unknown value types.
 func typeDBToGo(vtype string) string {
@@ -843,25 +788,21 @@ func typeDBToGoStrict(vtype string) (string, bool) {
 	}
 }
 
-// isTimeValueType reports whether a TypeDB value type maps to a Go type from
-// the time package (used to decide whether generated files import "time").
-func isTimeValueType(vtype string) bool {
-	goType, _ := typeDBToGoStrict(vtype)
-	return strings.HasPrefix(goType, "time.")
-}
-
 // --- Go template ---
 
 var renderTemplate = template.Must(template.New("models").Funcs(template.FuncMap{
 	"quote": strconv.Quote,
 }).Parse(`// Code generated by tqlgen. DO NOT EDIT.
+{{- if .SchemaVersion}}
+// Schema version: {{.SchemaVersion}}
+{{- end}}
 
 package {{.PackageName}}
-{{- if or .NeedsGotype .NeedsTime}}
+{{- if or .Models .NeedsTime}}
 
 import (
-{{- if .NeedsGotype}}
-	"github.com/CaliLuke/go-typeql/v3/gotype"
+{{- if .Models}}
+	{{quote .ModulePath}}
 {{- end}}
 {{- if .NeedsTime}}
 	"time"
@@ -913,7 +854,7 @@ type {{.GoName}} struct {
 }
 {{end}}
 {{- end}}
-{{range .Entities}}
+{{range .Models}}
 {{- if .Comment}}
 // {{.GoName}} — {{.Comment}}
 {{- end}}
@@ -924,47 +865,7 @@ type {{.GoName}} struct {
 // {{.InheritanceComment}}
 {{- end}}
 type {{.GoName}} struct {
-	gotype.BaseEntity{{if .BaseTag}} {{.BaseTag}}{{end}}
-{{- range .Fields}}
-{{- if .Comment}}
-	// {{.GoName}} — {{.Comment}}
-{{- end}}
-{{- range .MetaComments}}
-	// {{.}}
-{{- end}}
-{{- range .Constraints}}
-	// {{.}}
-{{- end}}
-	{{.GoName}} {{.GoType}} {{.Tag}}
-{{- end}}
-}
-{{- if .SchemaDoc}}
-
-func ({{.GoName}}) SchemaDoc() string { return {{quote .SchemaDoc}} }
-{{- end}}
-{{- if .SchemaMeta}}
-
-func ({{.GoName}}) SchemaMeta() map[string]string {
-	return map[string]string{
-{{- range .SchemaMeta}}
-		{{quote .Key}}: {{quote .Value}},
-{{- end}}
-	}
-}
-{{- end}}
-{{end}}
-{{- range .Relations}}
-{{- if .Comment}}
-// {{.GoName}} — {{.Comment}}
-{{- end}}
-{{- range .MetaComments}}
-// {{.}}
-{{- end}}
-{{- if .InheritanceComment}}
-// {{.InheritanceComment}}
-{{- end}}
-type {{.GoName}} struct {
-	gotype.BaseRelation{{if .BaseTag}} {{.BaseTag}}{{end}}
+	gotype.{{.Base}}{{if .BaseTag}} {{.BaseTag}}{{end}}
 {{- range .Roles}}
 {{- if .Comment}}
 	// {{.GoName}} — {{.Comment}}

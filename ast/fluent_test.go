@@ -370,3 +370,109 @@ func TestFluentBuilders_BuildNodesAlias(t *testing.T) {
 		t.Fatalf("first node should be MatchClause, got %T", nodes[0])
 	}
 }
+
+func TestMatchFunctionArguments(t *testing.T) {
+	type price float32
+	// Writing an attribute must still use the exact number stored in a
+	// TypeDB double. Short float32 formatting rounds this to 123456790.
+	key := price(123456792)
+	for _, value := range []any{float32(key), &key} {
+		if text, err := (&Compiler{}).Compile(ValueFromGo(value)); err != nil || text != "123456792" {
+			t.Fatalf("stored float32 key = %q, err=%v", text, err)
+		}
+	}
+	amount := price(0.2)
+	query, err := MatchFunction("lookup", Str("$name"), Long(3), float32(0.1), &amount).Select("result").Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(query, `lookup("$name", 3, 0.1, 0.2)`) {
+		t.Fatalf("typed arguments lost their values: %s", query)
+	}
+	if _, err := MatchFunction("lookup", nil).Select("result").Build(); err == nil {
+		t.Fatal("expected a nil argument error")
+	}
+}
+
+func TestFluentBuilders_OutputBranches(t *testing.T) {
+	base := FluentMatch("p", "person").Has("name", Str("Alice")).Select("p", "a", "b")
+	left := base.Select("x").Limit(10)
+	right := base.Select("y").Limit(20)
+
+	nodes := left.Nodes()
+	patterns := nodes[0].(MatchClause).Patterns
+	patterns[0].(EntityPattern).Constraints[0] = Has("name", "Bob")
+	patterns[0] = Entity("$p", "company")
+	nodes[1].(SelectClause).Variables[0] = "$other"
+
+	for _, tc := range []struct {
+		builder MatchResultStage
+		want    string
+	}{
+		{base, "select $p, $a, $b;"},
+		{left, "select $p, $a, $b, $x;\nlimit 10;"},
+		{right, "select $p, $a, $b, $y;\nlimit 20;"},
+	} {
+		got, err := tc.builder.Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != "match\n$p isa person, has name \"Alice\";\n"+tc.want {
+			t.Fatalf("unexpected output for %s: %s", tc.want, got)
+		}
+	}
+}
+
+func TestFluentBuilders_NestedSnapshot(t *testing.T) {
+	builder := FluentMatch("p", "person").
+		Or([]Pattern{NotPattern{Patterns: []Pattern{
+			Relation("$r", "employment", []RolePlayer{Role("employee", "$p")}, Has("age", FuncCall("abs", -2))),
+		}}}, []Pattern{Entity("$p", "student")}).
+		Let(LetAssignment{Variables: []string{"$a"}, Expression: ArithmeticValue{Left: FuncCall("abs", -3), Operator: "+", Right: 1}}).
+		InsertHas("p", "age", FuncCall("abs", -1))
+	want, err := builder.Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	nodes := builder.BuildNodes()
+	match := nodes[0].(MatchLetClause)
+	alternatives := match.Patterns[1].(OrPattern).Alternatives
+	negated := alternatives[0][0].(NotPattern).Patterns
+	relation := negated[0].(RelationPattern)
+	relation.RolePlayers[0] = Role("employer", "$q")
+	relation.Constraints[0].(HasConstraint).Value.(FunctionCallValue).Args[0] = 10
+	match.Assignments[0].Expression.(ArithmeticValue).Left.(FunctionCallValue).Args[0] = 11
+	nodes[1].(InsertClause).Statements[0].(HasStatement).Value.(FunctionCallValue).Args[0] = 12
+	assertUnchanged := func() {
+		t.Helper()
+		if got, err := builder.Build(); err != nil || got != want {
+			t.Fatalf("editing returned nodes changed the builder: got %q, want %q, err=%v", got, want, err)
+		}
+	}
+	assertUnchanged()
+	negated[0] = Entity("$x", "person")
+	assertUnchanged()
+	alternatives[0][0] = Entity("$y", "person")
+	assertUnchanged()
+	alternatives[0] = nil
+	assertUnchanged()
+}
+
+func TestFluentSnapshotMutableArguments(t *testing.T) {
+	age := 1
+	bytes := []byte("ab")
+	fields := map[string]int{"a": 1}
+	b := FluentPatterns(Entity("$p", "person", Has("age", &age), Has("name", bytes), Has("data", fields)))
+	want, err := b.Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	nodes := b.Nodes()
+	age = 2
+	bytes[0] = 'c'
+	fields["a"] = 2
+	got, err := (&Compiler{}).Compile(nodes[0])
+	if err != nil || got != want {
+		t.Fatalf("snapshot changed: got %q want %q err=%v", got, want, err)
+	}
+}

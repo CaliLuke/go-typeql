@@ -75,7 +75,7 @@ func putWithSeparateIIDFetch(ctx context.Context, mgr *Manager[liveBenchPerson],
 	if err != nil {
 		return err
 	}
-	return mgr.withWriteTx(ctx, "put", mgr.writeTx, func(tx Tx) error {
+	return mgr.withWriteTx(ctx, "put", func(tx Tx) error {
 		if _, err := tx.QueryWithContext(ctx, putQuery); err != nil {
 			return err
 		}

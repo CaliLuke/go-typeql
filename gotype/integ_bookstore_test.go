@@ -75,17 +75,17 @@ type CategorizedAs struct {
 // ---------------------------------------------------------------------------
 
 func setupBookstoreDB(t *testing.T) *gotype.Database {
-	return setupTestDBWith(t, func() {
-		_ = gotype.Register[Author]()
-		_ = gotype.Register[Book]()
-		_ = gotype.Register[Publisher]()
-		_ = gotype.Register[Genre]()
-		_ = gotype.Register[Review]()
-		_ = gotype.Register[Wrote]()
-		_ = gotype.Register[PublishedBy]()
-		_ = gotype.Register[Reviewed]()
-		_ = gotype.Register[CategorizedAs]()
-	})
+	return setupTestDBWith(t,
+		gotype.Register[Author],
+		gotype.Register[Book],
+		gotype.Register[Publisher],
+		gotype.Register[Genre],
+		gotype.Register[Review],
+		gotype.Register[Wrote],
+		gotype.Register[PublishedBy],
+		gotype.Register[Reviewed],
+		gotype.Register[CategorizedAs],
+	)
 }
 
 type bookstoreFixture struct {

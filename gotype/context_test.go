@@ -2,6 +2,7 @@ package gotype
 
 import (
 	"context"
+	"errors"
 	"testing"
 )
 
@@ -183,5 +184,33 @@ func TestTransactionContextHandleLeak_IncrementsLeakCounter(t *testing.T) {
 	}
 	if !tc.closed.Load() {
 		t.Fatal("expected leaked TransactionContext to be marked closed")
+	}
+}
+
+func TestCancelledBeginDoesNotAcquireConnection(t *testing.T) {
+	conn := &mockConn{txs: []*mockTx{{}}}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	scope, err := NewDatabase(conn, "test").BeginContext(ctx, WriteTransaction)
+	if scope != nil || !errors.Is(err, context.Canceled) || conn.idx != 0 {
+		t.Fatalf("scope=%v err=%v transactions=%d", scope, err, conn.idx)
+	}
+}
+
+func TestCancelledDatabaseWriteDoesNotCommit(t *testing.T) {
+	for _, mode := range []TransactionType{WriteTransaction, SchemaTransaction} {
+		ctx, cancel := context.WithCancel(t.Context())
+		tx := &cancelMutationTx{mockTx: &mockTx{}, cancel: cancel}
+		db := NewDatabase(&eachConn{tx: tx}, "test")
+		var err error
+		if mode == WriteTransaction {
+			_, err = db.ExecuteWrite(ctx, "write")
+		} else {
+			err = db.ExecuteSchema(ctx, "schema")
+		}
+		cancel()
+		if !errors.Is(err, context.Canceled) || tx.committed || !tx.closed {
+			t.Fatalf("mode=%v err=%v committed=%v closed=%v", mode, err, tx.committed, tx.closed)
+		}
 	}
 }

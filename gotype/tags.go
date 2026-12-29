@@ -1,4 +1,3 @@
-// Package gotype provides parsing and representation of 'typedb' struct tags.
 package gotype
 
 import (

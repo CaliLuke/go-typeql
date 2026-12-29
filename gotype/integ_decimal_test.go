@@ -21,9 +21,7 @@ type DecimalItem struct {
 }
 
 func setupDecimalTestDB(t *testing.T) *gotype.Database {
-	return setupTestDBWith(t, func() {
-		_ = gotype.Register[DecimalItem]()
-	})
+	return setupTestDBWith(t, gotype.Register[DecimalItem])
 }
 
 func TestIntegration_DecimalRoundTrip(t *testing.T) {

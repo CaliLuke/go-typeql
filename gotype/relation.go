@@ -1,4 +1,3 @@
-// Package gotype provides reflection-based TypeDB data mapping.
 package gotype
 
 // Relation is the marker interface for TypeDB relation types.

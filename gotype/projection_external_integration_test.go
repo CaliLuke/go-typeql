@@ -17,7 +17,7 @@ type ProjectionBase struct {
 
 func TestIntegration_ProjectionMissingScalarAndEmptySlice(t *testing.T) {
 	t.Run("missing scalar", func(t *testing.T) {
-		db := setupTestDBWith(t, func() { _ = gotype.Register[Profile]() })
+		db := setupTestDBWith(t, gotype.Register[Profile])
 		mgr := gotype.MustNewManager[Profile](db)
 		if err := mgr.Insert(context.Background(), &Profile{Username: "alice"}); err != nil {
 			t.Fatal(err)
@@ -31,7 +31,7 @@ func TestIntegration_ProjectionMissingScalarAndEmptySlice(t *testing.T) {
 		}
 	})
 	t.Run("empty slice", func(t *testing.T) {
-		db := setupTestDBWith(t, func() { _ = gotype.Register[TaggedDoc]() })
+		db := setupTestDBWith(t, gotype.Register[TaggedDoc])
 		mgr := gotype.MustNewManager[TaggedDoc](db)
 		if err := mgr.Insert(context.Background(), &TaggedDoc{DocID: "doc-1"}); err != nil {
 			t.Fatal(err)
@@ -47,11 +47,7 @@ func TestIntegration_ProjectionMissingScalarAndEmptySlice(t *testing.T) {
 }
 
 func TestIntegration_ProjectionSelectedRoleRequiresLink(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-		_ = gotype.Register[Company]()
-		_ = gotype.Register[Employment]()
-	})
+	db := setupTestDBDefault(t)
 	ctx := context.Background()
 	people := gotype.MustNewManager[Person](db)
 	alice := &Person{Name: "Alice", Email: "alice@example.test"}
@@ -77,10 +73,7 @@ func TestIntegration_ProjectionSelectedRoleRequiresLink(t *testing.T) {
 }
 
 func TestIntegration_ProjectionMultipleRolePlayers(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-		_ = gotype.Register[Squad]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Person], gotype.Register[Squad])
 	ctx := context.Background()
 	if err := db.ExecuteSchema(ctx, "define relation squad relates squad-member @card(0..);"); err != nil {
 		t.Fatal(err)
@@ -124,7 +117,7 @@ func TestIntegration_ProjectionMultipleRolePlayers(t *testing.T) {
 }
 
 func TestIntegration_ProjectionPreservesConcreteSubtype(t *testing.T) {
-	db := setupTestDBWith(t, func() { _ = gotype.Register[ProjectionBase]() })
+	db := setupTestDBWith(t, gotype.Register[ProjectionBase])
 	ctx := context.Background()
 	if err := db.ExecuteSchema(ctx, "define entity projection-child, sub projection-base;"); err != nil {
 		t.Fatal(err)

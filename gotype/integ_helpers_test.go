@@ -5,9 +5,11 @@ package gotype_test
 import (
 	"context"
 	"fmt"
+	"math/rand/v2"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/CaliLuke/go-typeql/v3/driver"
 	"github.com/CaliLuke/go-typeql/v3/gotype"
@@ -126,85 +128,58 @@ func dbAddress() string {
 // ---------------------------------------------------------------------------
 
 // setupTestDBWith creates a fresh TypeDB database scoped to the test name,
-// registers the types from registerFn, applies the generated schema, and
+// registers the models, applies the generated schema, and
 // returns a *gotype.Database. Cleanup (DB deletion + driver close) is
 // handled via t.Cleanup.
-func setupTestDBWith(t *testing.T, registerFn func()) *gotype.Database {
+func setupTestDBWith(t *testing.T, registrations ...func() error) *gotype.Database {
 	t.Helper()
 	endTrace := otelperf.StartTest(t.Name())
 	t.Cleanup(func() { endTrace(t.Failed()) })
 
-	addr := dbAddress()
-
-	drv, err := driver.Open(addr, "admin", "password")
-	if err != nil {
-		t.Skipf("TypeDB not available at %s: %v", addr, err)
-	}
-
-	// Unique DB name per test to avoid collisions.
-	sanitized := strings.NewReplacer("/", "_", " ", "_", ".", "_").Replace(t.Name())
-	if len(sanitized) > 50 {
-		sanitized = sanitized[:50]
-	}
-	dbName := fmt.Sprintf("go_integ_%s", strings.ToLower(sanitized))
-
-	conn := &driverAdapter{drv: drv}
-
-	// Clean up any leftover database from a previous run.
-	exists, err := conn.DatabaseContains(dbName)
-	if err != nil {
-		drv.Close()
-		t.Fatalf("checking database existence: %v", err)
-	}
-	if exists {
-		if err := conn.DatabaseDelete(dbName); err != nil {
-			drv.Close()
-			t.Fatalf("deleting old test database: %v", err)
+	gotype.ClearRegistry()
+	for _, register := range registrations {
+		if err := register(); err != nil {
+			t.Fatal(err)
 		}
 	}
-
+	addr := dbAddress()
+	drv, err := driver.Open(addr, "admin", "password")
+	if err != nil {
+		if os.Getenv("TEST_DB_ADDRESS") != "" {
+			t.Fatalf("cannot open configured TypeDB at %s: %v", addr, err)
+		}
+		t.Skipf("TypeDB not available at %s: %v", addr, err)
+	}
+	t.Cleanup(drv.Close)
+	conn := &driverAdapter{drv: drv}
+	sanitized := strings.NewReplacer("/", "_", " ", "_", ".", "_").Replace(t.Name())
+	dbName := fmt.Sprintf("go_integ_%.36s_%016x", strings.ToLower(sanitized), rand.Uint64())
 	if err := conn.DatabaseCreate(dbName); err != nil {
-		drv.Close()
 		t.Fatalf("creating test database: %v", err)
 	}
-
-	// Clear and re-register types.
-	gotype.ClearRegistry()
-	registerFn()
-
+	t.Cleanup(func() {
+		// The last read can still own a native handle after Close returns.
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := driver.WaitForPendingCloses(ctx); err != nil {
+			t.Errorf("drain transactions for %s: %v", dbName, err)
+		}
+		if err := conn.DatabaseDelete(dbName); err != nil {
+			t.Errorf("delete test database %s: %v", dbName, err)
+		}
+	})
 	db := gotype.NewDatabase(conn, dbName)
-
 	schema := gotype.GenerateSchema()
-	ctx := context.Background()
-	if err := db.ExecuteSchema(ctx, schema); err != nil {
-		drv.Close()
+	if err := db.ExecuteSchema(t.Context(), schema); err != nil {
 		t.Fatalf("defining schema: %v\nschema:\n%s", err, schema)
 	}
-
-	t.Cleanup(func() {
-		_ = conn.DatabaseDelete(dbName)
-		drv.Close()
-	})
-
 	return db
 }
 
 // setupTestDBDefault sets up Person + Company + Employment (the default model set).
 func setupTestDBDefault(t *testing.T) *gotype.Database {
-	return setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-		_ = gotype.Register[Company]()
-		_ = gotype.Register[Employment]()
-	})
+	return setupTestDBWith(t, gotype.Register[Person], gotype.Register[Company], gotype.Register[Employment])
 }
-
-// ---------------------------------------------------------------------------
-// Pointer helpers
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Seed data helper: inserts a standard set of Person records.
-// ---------------------------------------------------------------------------
 
 func seedPersons(t *testing.T, ctx context.Context, mgr *gotype.Manager[Person]) []*Person {
 	t.Helper()

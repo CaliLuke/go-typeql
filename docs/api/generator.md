@@ -327,7 +327,11 @@ The `ParsedSchema` struct contains `Attributes`, `Entities`, `Relations`, `Funct
 
 ## Inheritance Propagation
 
-`AccumulateInheritance()` merges parent `owns`/`plays` clauses into children, so each child struct has the complete set of fields. Child definitions override parent ones for the same attribute name. This is enabled by default in the CLI (`-inherit=true`).
+By default, the CLI calls `AccumulateInheritance()` (`-inherit=true`). This method copies `owns` and `relates` clauses to subtypes. A child definition overrides the parent definition for the same attribute.
+
+The generator first looks for explicit `plays` declarations in schema order.
+If it skips an abstract player, it can use a concrete subtype as a fallback.
+The generator preserves the original `plays` clauses.
 
 ## Comment Annotations
 

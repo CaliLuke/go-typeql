@@ -6,10 +6,6 @@
 import "github.com/CaliLuke/go-typeql/v3/ast"
 ```
 
-Package ast provides builder helpers for ergonomic AST construction.
-
-Package ast defines the Abstract Syntax Tree \(AST\) for TypeQL queries.
-
 Package ast defines the Abstract Syntax Tree \(AST\) for TypeQL queries.
 
 It decouples query construction from string formatting, providing a structured way to build TypeQL queries programmatically.
@@ -167,7 +163,7 @@ It decouples query construction from string formatting, providing a structured w
 
 
 <a name="DeleteArtifact"></a>
-## func [DeleteArtifact](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L503>)
+## func [DeleteArtifact](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L534>)
 
 ```go
 func DeleteArtifact(identifier, typeName string) (string, error)
@@ -176,7 +172,7 @@ func DeleteArtifact(identifier, typeName string) (string, error)
 DeleteArtifact builds a delete query that matches by IID or fallback attribute.
 
 <a name="DeleteArtifactWithOptions"></a>
-## func [DeleteArtifactWithOptions](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L508>)
+## func [DeleteArtifactWithOptions](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L539>)
 
 ```go
 func DeleteArtifactWithOptions(identifier, typeName string, opts DeleteArtifactOptions) (string, error)
@@ -185,7 +181,7 @@ func DeleteArtifactWithOptions(identifier, typeName string, opts DeleteArtifactO
 DeleteArtifactWithOptions builds a delete query with custom identifier matching options.
 
 <a name="EscapeString"></a>
-## func [EscapeString](<https://github.com/CaliLuke/go-typeql/blob/main/ast/compiler.go#L692>)
+## func [EscapeString](<https://github.com/CaliLuke/go-typeql/blob/main/ast/compiler.go#L626>)
 
 ```go
 func EscapeString(s string) string
@@ -194,7 +190,7 @@ func EscapeString(s string) string
 EscapeString escapes special characters in a string for use in TypeQL string literals. It handles backslashes, quotes, newlines, carriage returns, and tabs.
 
 <a name="FormatGoValue"></a>
-## func [FormatGoValue](<https://github.com/CaliLuke/go-typeql/blob/main/ast/compiler.go#L701>)
+## func [FormatGoValue](<https://github.com/CaliLuke/go-typeql/blob/main/ast/compiler.go#L635>)
 
 ```go
 func FormatGoValue(value any) string
@@ -203,7 +199,7 @@ func FormatGoValue(value any) string
 FormatGoValue converts a Go value into its TypeQL literal string representation. It handles basic types, pointers, and time.Time; common concrete types take a fast path, and reflection is used only for pointers and named/unknown types. This is the canonical formatting function for Go values; other packages should use this instead of implementing their own formatting logic.
 
 <a name="FormatLiteral"></a>
-## func [FormatLiteral](<https://github.com/CaliLuke/go-typeql/blob/main/ast/compiler.go#L603>)
+## func [FormatLiteral](<https://github.com/CaliLuke/go-typeql/blob/main/ast/compiler.go#L537>)
 
 ```go
 func FormatLiteral(val any, valueType string) string
@@ -214,7 +210,7 @@ FormatLiteral formats a Go value as a TypeQL literal string. When val does not m
 A time.Time with valueType "datetime" is stored as UTC: the instant is converted to UTC and emitted as a naive \(zone\-less\) datetime literal with up to nanosecond precision, and hydration parses it back as UTC, so the instant survives round trips. Use "datetime\-tz" to keep the value's own offset, or "date" for a date\-only literal.
 
 <a name="PaginatedSearch"></a>
-## func [PaginatedSearch](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L529>)
+## func [PaginatedSearch](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L555>)
 
 ```go
 func PaginatedSearch(types []string, opts PaginatedSearchOptions) (string, error)
@@ -223,7 +219,7 @@ func PaginatedSearch(types []string, opts PaginatedSearchOptions) (string, error
 PaginatedSearch builds a standard typed search with sorting and pagination/fetch options.
 
 <a name="UpdateAttribute"></a>
-## func [UpdateAttribute](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L496>)
+## func [UpdateAttribute](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L527>)
 
 ```go
 func UpdateAttribute(varName, typeName, attrName string, value any) (string, error)
@@ -296,7 +292,7 @@ type Clause interface {
 ```
 
 <a name="Compiler"></a>
-## type [Compiler](<https://github.com/CaliLuke/go-typeql/blob/main/ast/compiler.go#L14>)
+## type [Compiler](<https://github.com/CaliLuke/go-typeql/blob/main/ast/compiler.go#L13>)
 
 Compiler compiles AST nodes into TypeQL query strings. It traverses the AST and generates the corresponding TypeQL syntax.
 
@@ -305,7 +301,7 @@ type Compiler struct{}
 ```
 
 <a name="Compiler.Compile"></a>
-### func \(\*Compiler\) [Compile](<https://github.com/CaliLuke/go-typeql/blob/main/ast/compiler.go#L18>)
+### func \(\*Compiler\) [Compile](<https://github.com/CaliLuke/go-typeql/blob/main/ast/compiler.go#L17>)
 
 ```go
 func (c *Compiler) Compile(node QueryNode) (string, error)
@@ -314,7 +310,7 @@ func (c *Compiler) Compile(node QueryNode) (string, error)
 Compile compiles a single AST node into its TypeQL string representation. It returns an error if the node type is unknown or if compilation fails.
 
 <a name="Compiler.CompileBatch"></a>
-### func \(\*Compiler\) [CompileBatch](<https://github.com/CaliLuke/go-typeql/blob/main/ast/compiler.go#L37>)
+### func \(\*Compiler\) [CompileBatch](<https://github.com/CaliLuke/go-typeql/blob/main/ast/compiler.go#L36>)
 
 ```go
 func (c *Compiler) CompileBatch(nodes []QueryNode, separator string) (string, error)
@@ -335,7 +331,7 @@ type Constraint interface {
 ```
 
 <a name="DeleteArtifactOptions"></a>
-## type [DeleteArtifactOptions](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L32-L36>)
+## type [DeleteArtifactOptions](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L34-L38>)
 
 DeleteArtifactOptions configures DeleteArtifact matching behavior.
 
@@ -360,7 +356,7 @@ type DeleteClause struct {
 ```
 
 <a name="Delete"></a>
-### func [Delete](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L28>)
+### func [Delete](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L27>)
 
 ```go
 func Delete(statements ...Statement) DeleteClause
@@ -383,7 +379,7 @@ type DeleteHasStatement struct {
 ```
 
 <a name="DeleteHas"></a>
-### func [DeleteHas](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L192>)
+### func [DeleteHas](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L191>)
 
 ```go
 func DeleteHas(attrVar, ownerVar string) DeleteHasStatement
@@ -422,7 +418,7 @@ type EntityPattern struct {
 ```
 
 <a name="Entity"></a>
-### func [Entity](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L67>)
+### func [Entity](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L66>)
 
 ```go
 func Entity(varName, typeName string, constraints ...Constraint) EntityPattern
@@ -447,7 +443,7 @@ type FetchAttribute struct {
 ```
 
 <a name="FetchAttr"></a>
-### func [FetchAttr](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L165>)
+### func [FetchAttr](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L164>)
 
 ```go
 func FetchAttr(key, varName, attrName string) FetchAttribute
@@ -456,7 +452,7 @@ func FetchAttr(key, varName, attrName string) FetchAttribute
 FetchAttr creates a FetchAttribute for fetching an attribute value. The attrPath should be like "$var.attrname".
 
 <a name="FetchAttrPath"></a>
-### func [FetchAttrPath](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L172>)
+### func [FetchAttrPath](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L171>)
 
 ```go
 func FetchAttrPath(key, attrPath string) FetchAttribute
@@ -511,7 +507,7 @@ type FetchClause struct {
 ```
 
 <a name="Fetch"></a>
-### func [Fetch](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L38>)
+### func [Fetch](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L37>)
 
 ```go
 func Fetch(items ...FetchItem) FetchClause
@@ -536,7 +532,7 @@ type FetchFunction struct {
 ```
 
 <a name="FetchFunc"></a>
-### func [FetchFunc](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L186>)
+### func [FetchFunc](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L185>)
 
 ```go
 func FetchFunc(key, funcName, varName string) FetchFunction
@@ -606,7 +602,7 @@ type FetchVariable struct {
 ```
 
 <a name="FetchVar"></a>
-### func [FetchVar](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L181>)
+### func [FetchVar](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L180>)
 
 ```go
 func FetchVar(key, varName string) FetchVariable
@@ -647,7 +643,7 @@ func (f FetchWildcard) FetchKey() string
 FetchKey returns the output key for the wildcard.
 
 <a name="FunctionBuilder"></a>
-## type [FunctionBuilder](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L193-L195>)
+## type [FunctionBuilder](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L266-L268>)
 
 FunctionBuilder is the concrete immutable pre\-output builder for function queries.
 
@@ -658,7 +654,7 @@ type FunctionBuilder struct {
 ```
 
 <a name="FunctionBuilder.Select"></a>
-### func \(FunctionBuilder\) [Select](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L439>)
+### func \(FunctionBuilder\) [Select](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L483>)
 
 ```go
 func (b FunctionBuilder) Select(vars ...string) FunctionResultStage
@@ -682,7 +678,7 @@ type FunctionCallValue struct {
 ```
 
 <a name="FuncCall"></a>
-### func [FuncCall](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L140>)
+### func [FuncCall](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L139>)
 
 ```go
 func FuncCall(funcName string, args ...any) FunctionCallValue
@@ -691,7 +687,7 @@ func FuncCall(funcName string, args ...any) FunctionCallValue
 FuncCall creates a FunctionCallValue with the given function name and arguments.
 
 <a name="FunctionOutputBuilder"></a>
-## type [FunctionOutputBuilder](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L198-L200>)
+## type [FunctionOutputBuilder](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L271-L273>)
 
 FunctionOutputBuilder is the concrete immutable output\-stage builder for function queries.
 
@@ -702,7 +698,7 @@ type FunctionOutputBuilder struct {
 ```
 
 <a name="FunctionOutputBuilder.Build"></a>
-### func \(FunctionOutputBuilder\) [Build](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L491>)
+### func \(FunctionOutputBuilder\) [Build](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L522>)
 
 ```go
 func (b FunctionOutputBuilder) Build() (string, error)
@@ -711,7 +707,7 @@ func (b FunctionOutputBuilder) Build() (string, error)
 Build compiles the fluent query into TypeQL.
 
 <a name="FunctionOutputBuilder.BuildNodes"></a>
-### func \(FunctionOutputBuilder\) [BuildNodes](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L486>)
+### func \(FunctionOutputBuilder\) [BuildNodes](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L517>)
 
 ```go
 func (b FunctionOutputBuilder) BuildNodes() []QueryNode
@@ -720,7 +716,7 @@ func (b FunctionOutputBuilder) BuildNodes() []QueryNode
 BuildNodes returns the compiled AST node sequence before string compilation.
 
 <a name="FunctionOutputBuilder.Limit"></a>
-### func \(FunctionOutputBuilder\) [Limit](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L465>)
+### func \(FunctionOutputBuilder\) [Limit](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L500>)
 
 ```go
 func (b FunctionOutputBuilder) Limit(count int) FunctionResultStage
@@ -729,7 +725,7 @@ func (b FunctionOutputBuilder) Limit(count int) FunctionResultStage
 Limit configures a limit clause.
 
 <a name="FunctionOutputBuilder.Nodes"></a>
-### func \(FunctionOutputBuilder\) [Nodes](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L481>)
+### func \(FunctionOutputBuilder\) [Nodes](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L512>)
 
 ```go
 func (b FunctionOutputBuilder) Nodes() []QueryNode
@@ -738,7 +734,7 @@ func (b FunctionOutputBuilder) Nodes() []QueryNode
 Nodes returns the compiled AST node sequence before string compilation.
 
 <a name="FunctionOutputBuilder.Offset"></a>
-### func \(FunctionOutputBuilder\) [Offset](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L473>)
+### func \(FunctionOutputBuilder\) [Offset](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L506>)
 
 ```go
 func (b FunctionOutputBuilder) Offset(count int) FunctionResultStage
@@ -747,7 +743,7 @@ func (b FunctionOutputBuilder) Offset(count int) FunctionResultStage
 Offset configures an offset clause.
 
 <a name="FunctionOutputBuilder.Select"></a>
-### func \(FunctionOutputBuilder\) [Select](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L448>)
+### func \(FunctionOutputBuilder\) [Select](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L488>)
 
 ```go
 func (b FunctionOutputBuilder) Select(vars ...string) FunctionResultStage
@@ -756,7 +752,7 @@ func (b FunctionOutputBuilder) Select(vars ...string) FunctionResultStage
 Select adds additional selected variables in output stage.
 
 <a name="FunctionOutputBuilder.Sort"></a>
-### func \(FunctionOutputBuilder\) [Sort](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L457>)
+### func \(FunctionOutputBuilder\) [Sort](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L494>)
 
 ```go
 func (b FunctionOutputBuilder) Sort(variable, direction string) FunctionResultStage
@@ -765,7 +761,7 @@ func (b FunctionOutputBuilder) Sort(variable, direction string) FunctionResultSt
 Sort configures a sort clause.
 
 <a name="FunctionResultStage"></a>
-## type [FunctionResultStage](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L172-L180>)
+## type [FunctionResultStage](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L245-L253>)
 
 FunctionResultStage is the output stage for function queries.
 
@@ -782,7 +778,7 @@ type FunctionResultStage interface {
 ```
 
 <a name="FunctionStage"></a>
-## type [FunctionStage](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L167-L169>)
+## type [FunctionStage](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L240-L242>)
 
 FunctionStage is the pre\-output stage for function\-based match\-let queries.
 
@@ -793,7 +789,7 @@ type FunctionStage interface {
 ```
 
 <a name="MatchFunction"></a>
-### func [MatchFunction](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L220>)
+### func [MatchFunction](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L293>)
 
 ```go
 func MatchFunction(funcName string, args ...any) FunctionStage
@@ -817,7 +813,7 @@ type HasConstraint struct {
 ```
 
 <a name="Has"></a>
-### func [Has](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L95>)
+### func [Has](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L94>)
 
 ```go
 func Has(attrName string, value any) HasConstraint
@@ -858,7 +854,7 @@ type HasStatement struct {
 ```
 
 <a name="HasStmt"></a>
-### func [HasStmt](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L146>)
+### func [HasStmt](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L145>)
 
 ```go
 func HasStmt(subjectVar, attrName string, value Value) HasStatement
@@ -867,7 +863,7 @@ func HasStmt(subjectVar, attrName string, value Value) HasStatement
 HasStmt creates a HasStatement for the given subject variable, attribute name, and value. The value must be a Value type \(use Str\(\), Long\(\), etc. to create literal values\).
 
 <a name="IdentifierMatcher"></a>
-## type [IdentifierMatcher](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L11-L13>)
+## type [IdentifierMatcher](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L13-L15>)
 
 IdentifierMatcher determines whether an identifier should be treated as an IID.
 
@@ -896,7 +892,7 @@ type IidConstraint struct {
 ```
 
 <a name="Iid"></a>
-### func [Iid](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L110>)
+### func [Iid](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L109>)
 
 ```go
 func Iid(iid string) IidConstraint
@@ -931,7 +927,7 @@ type InsertClause struct {
 ```
 
 <a name="Insert"></a>
-### func [Insert](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L18>)
+### func [Insert](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L17>)
 
 ```go
 func Insert(statements ...Statement) InsertClause
@@ -954,7 +950,7 @@ type IsaConstraint struct {
 ```
 
 <a name="Isa"></a>
-### func [Isa](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L100>)
+### func [Isa](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L99>)
 
 ```go
 func Isa(typeName string) IsaConstraint
@@ -963,7 +959,7 @@ func Isa(typeName string) IsaConstraint
 Isa creates an IsaConstraint for the given type name.
 
 <a name="IsaExact"></a>
-### func [IsaExact](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L105>)
+### func [IsaExact](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L104>)
 
 ```go
 func IsaExact(typeName string) IsaConstraint
@@ -986,7 +982,7 @@ type IsaStatement struct {
 ```
 
 <a name="IsaStmt"></a>
-### func [IsaStmt](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L151>)
+### func [IsaStmt](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L150>)
 
 ```go
 func IsaStmt(variable, typeName string) IsaStatement
@@ -1023,7 +1019,7 @@ type LimitClause struct {
 ```
 
 <a name="Limit"></a>
-### func [Limit](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L62>)
+### func [Limit](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L61>)
 
 ```go
 func Limit(count int) LimitClause
@@ -1046,7 +1042,7 @@ type LiteralValue struct {
 ```
 
 <a name="Bool"></a>
-### func [Bool](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L135>)
+### func [Bool](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L134>)
 
 ```go
 func Bool(b bool) LiteralValue
@@ -1055,7 +1051,7 @@ func Bool(b bool) LiteralValue
 Bool creates a boolean LiteralValue.
 
 <a name="Double"></a>
-### func [Double](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L130>)
+### func [Double](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L129>)
 
 ```go
 func Double(f float64) LiteralValue
@@ -1064,7 +1060,7 @@ func Double(f float64) LiteralValue
 Double creates a double LiteralValue.
 
 <a name="Lit"></a>
-### func [Lit](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L115>)
+### func [Lit](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L114>)
 
 ```go
 func Lit(value any, valueType string) LiteralValue
@@ -1073,7 +1069,7 @@ func Lit(value any, valueType string) LiteralValue
 Lit creates a LiteralValue with the given value and type.
 
 <a name="Long"></a>
-### func [Long](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L125>)
+### func [Long](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L124>)
 
 ```go
 func Long(n int64) LiteralValue
@@ -1082,7 +1078,7 @@ func Long(n int64) LiteralValue
 Long creates an integer LiteralValue.
 
 <a name="Str"></a>
-### func [Str](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L120>)
+### func [Str](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L119>)
 
 ```go
 func Str(s string) LiteralValue
@@ -1091,7 +1087,7 @@ func Str(s string) LiteralValue
 Str creates a string LiteralValue.
 
 <a name="MatchBuilder"></a>
-## type [MatchBuilder](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L183-L185>)
+## type [MatchBuilder](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L256-L258>)
 
 MatchBuilder is the concrete immutable builder for entity\-first match queries.
 
@@ -1102,7 +1098,7 @@ type MatchBuilder struct {
 ```
 
 <a name="MatchBuilder.Build"></a>
-### func \(MatchBuilder\) [Build](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L375>)
+### func \(MatchBuilder\) [Build](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L427>)
 
 ```go
 func (b MatchBuilder) Build() (string, error)
@@ -1111,7 +1107,7 @@ func (b MatchBuilder) Build() (string, error)
 Build compiles the fluent query into TypeQL. It returns any deferred builder error \(e.g. a constraint that could not be attached\) instead of silently dropping the offending clause.
 
 <a name="MatchBuilder.BuildNodes"></a>
-### func \(MatchBuilder\) [BuildNodes](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L368>)
+### func \(MatchBuilder\) [BuildNodes](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L420>)
 
 ```go
 func (b MatchBuilder) BuildNodes() []QueryNode
@@ -1120,7 +1116,7 @@ func (b MatchBuilder) BuildNodes() []QueryNode
 BuildNodes returns the compiled AST node sequence before string compilation.
 
 <a name="MatchBuilder.DeleteHas"></a>
-### func \(MatchBuilder\) [DeleteHas](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L311>)
+### func \(MatchBuilder\) [DeleteHas](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L375>)
 
 ```go
 func (b MatchBuilder) DeleteHas(attrVar, ownerVar string) MatchStage
@@ -1129,7 +1125,7 @@ func (b MatchBuilder) DeleteHas(attrVar, ownerVar string) MatchStage
 DeleteHas emits an explicit delete\-has statement.
 
 <a name="MatchBuilder.DeleteThing"></a>
-### func \(MatchBuilder\) [DeleteThing](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L337>)
+### func \(MatchBuilder\) [DeleteThing](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L399>)
 
 ```go
 func (b MatchBuilder) DeleteThing() MatchStage
@@ -1138,7 +1134,7 @@ func (b MatchBuilder) DeleteThing() MatchStage
 DeleteThing deletes the primary matched variable.
 
 <a name="MatchBuilder.Fetch"></a>
-### func \(MatchBuilder\) [Fetch](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L344>)
+### func \(MatchBuilder\) [Fetch](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L405>)
 
 ```go
 func (b MatchBuilder) Fetch(varName string, attrNames ...string) MatchResultStage
@@ -1147,7 +1143,7 @@ func (b MatchBuilder) Fetch(varName string, attrNames ...string) MatchResultStag
 Fetch fetches one or more attributes from a variable.
 
 <a name="MatchBuilder.Has"></a>
-### func \(MatchBuilder\) [Has](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L249>)
+### func \(MatchBuilder\) [Has](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L321>)
 
 ```go
 func (b MatchBuilder) Has(attrName string, value any) MatchStage
@@ -1156,7 +1152,7 @@ func (b MatchBuilder) Has(attrName string, value any) MatchStage
 Has adds a has constraint to the primary matched variable. It requires the first match pattern to be an EntityPattern \(as produced by FluentMatch or an entity\-first FluentPatterns\); otherwise a deferred error is recorded and returned by Build.
 
 <a name="MatchBuilder.Iid"></a>
-### func \(MatchBuilder\) [Iid](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L258>)
+### func \(MatchBuilder\) [Iid](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L329>)
 
 ```go
 func (b MatchBuilder) Iid(iid string) MatchStage
@@ -1165,7 +1161,7 @@ func (b MatchBuilder) Iid(iid string) MatchStage
 Iid adds an iid constraint to the primary matched variable. Like Has, it requires an entity\-first builder; otherwise a deferred error is recorded and returned by Build.
 
 <a name="MatchBuilder.InsertHas"></a>
-### func \(MatchBuilder\) [InsertHas](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L326>)
+### func \(MatchBuilder\) [InsertHas](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L389>)
 
 ```go
 func (b MatchBuilder) InsertHas(ownerVar, attrName string, value any) MatchStage
@@ -1174,7 +1170,7 @@ func (b MatchBuilder) InsertHas(ownerVar, attrName string, value any) MatchStage
 InsertHas emits an explicit has insert statement.
 
 <a name="MatchBuilder.Let"></a>
-### func \(MatchBuilder\) [Let](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L292>)
+### func \(MatchBuilder\) [Let](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L359>)
 
 ```go
 func (b MatchBuilder) Let(assignments ...LetAssignment) MatchStage
@@ -1183,7 +1179,7 @@ func (b MatchBuilder) Let(assignments ...LetAssignment) MatchStage
 Let appends let assignments to the match clause.
 
 <a name="MatchBuilder.MatchByIdentifier"></a>
-### func \(MatchBuilder\) [MatchByIdentifier](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L267>)
+### func \(MatchBuilder\) [MatchByIdentifier](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L337>)
 
 ```go
 func (b MatchBuilder) MatchByIdentifier(identifier, attrName string, matcher IdentifierMatcher) MatchStage
@@ -1192,7 +1188,7 @@ func (b MatchBuilder) MatchByIdentifier(identifier, attrName string, matcher Ide
 MatchByIdentifier matches by IID \(as determined by matcher\) or falls back to attribute matching. Like Has and Iid, it requires an entity\-first builder; otherwise a deferred error is recorded and returned by Build.
 
 <a name="MatchBuilder.Nodes"></a>
-### func \(MatchBuilder\) [Nodes](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L363>)
+### func \(MatchBuilder\) [Nodes](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L415>)
 
 ```go
 func (b MatchBuilder) Nodes() []QueryNode
@@ -1201,7 +1197,7 @@ func (b MatchBuilder) Nodes() []QueryNode
 Nodes returns the compiled AST node sequence before string compilation.
 
 <a name="MatchBuilder.Or"></a>
-### func \(MatchBuilder\) [Or](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L285>)
+### func \(MatchBuilder\) [Or](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L354>)
 
 ```go
 func (b MatchBuilder) Or(alternatives ...[]Pattern) MatchStage
@@ -1210,7 +1206,7 @@ func (b MatchBuilder) Or(alternatives ...[]Pattern) MatchStage
 Or appends an or\-pattern with alternatives to the match clause.
 
 <a name="MatchBuilder.Select"></a>
-### func \(MatchBuilder\) [Select](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L354>)
+### func \(MatchBuilder\) [Select](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L410>)
 
 ```go
 func (b MatchBuilder) Select(vars ...string) MatchResultStage
@@ -1219,7 +1215,7 @@ func (b MatchBuilder) Select(vars ...string) MatchResultStage
 Select adds a select clause with projected variables.
 
 <a name="MatchBuilder.Set"></a>
-### func \(MatchBuilder\) [Set](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L299>)
+### func \(MatchBuilder\) [Set](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L365>)
 
 ```go
 func (b MatchBuilder) Set(attrName string, value any) MatchStage
@@ -1228,7 +1224,7 @@ func (b MatchBuilder) Set(attrName string, value any) MatchStage
 Set emits a standard Match\-Delete\-Insert sequence for updating one attribute.
 
 <a name="MatchBuilder.Where"></a>
-### func \(MatchBuilder\) [Where](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L278>)
+### func \(MatchBuilder\) [Where](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L348>)
 
 ```go
 func (b MatchBuilder) Where(patterns ...Pattern) MatchStage
@@ -1249,7 +1245,7 @@ type MatchClause struct {
 ```
 
 <a name="Match"></a>
-### func [Match](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L13>)
+### func [Match](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L12>)
 
 ```go
 func Match(patterns ...Pattern) MatchClause
@@ -1272,7 +1268,7 @@ type MatchLetClause struct {
 ```
 
 <a name="MatchOutputBuilder"></a>
-## type [MatchOutputBuilder](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L188-L190>)
+## type [MatchOutputBuilder](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L261-L263>)
 
 MatchOutputBuilder is the concrete immutable output\-stage builder for match queries.
 
@@ -1283,7 +1279,7 @@ type MatchOutputBuilder struct {
 ```
 
 <a name="MatchOutputBuilder.Build"></a>
-### func \(MatchOutputBuilder\) [Build](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L434>)
+### func \(MatchOutputBuilder\) [Build](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L478>)
 
 ```go
 func (b MatchOutputBuilder) Build() (string, error)
@@ -1292,7 +1288,7 @@ func (b MatchOutputBuilder) Build() (string, error)
 Build compiles the fluent query into TypeQL. It returns any deferred builder error carried over from earlier stages.
 
 <a name="MatchOutputBuilder.BuildNodes"></a>
-### func \(MatchOutputBuilder\) [BuildNodes](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L428>)
+### func \(MatchOutputBuilder\) [BuildNodes](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L472>)
 
 ```go
 func (b MatchOutputBuilder) BuildNodes() []QueryNode
@@ -1301,7 +1297,7 @@ func (b MatchOutputBuilder) BuildNodes() []QueryNode
 BuildNodes returns the compiled AST node sequence before string compilation.
 
 <a name="MatchOutputBuilder.Fetch"></a>
-### func \(MatchOutputBuilder\) [Fetch](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L380>)
+### func \(MatchOutputBuilder\) [Fetch](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L432>)
 
 ```go
 func (b MatchOutputBuilder) Fetch(varName string, attrNames ...string) MatchResultStage
@@ -1310,7 +1306,7 @@ func (b MatchOutputBuilder) Fetch(varName string, attrNames ...string) MatchResu
 Fetch adds fetch attributes in output stage.
 
 <a name="MatchOutputBuilder.Limit"></a>
-### func \(MatchOutputBuilder\) [Limit](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L407>)
+### func \(MatchOutputBuilder\) [Limit](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L455>)
 
 ```go
 func (b MatchOutputBuilder) Limit(count int) MatchResultStage
@@ -1319,7 +1315,7 @@ func (b MatchOutputBuilder) Limit(count int) MatchResultStage
 Limit configures a limit clause in output stage.
 
 <a name="MatchOutputBuilder.Nodes"></a>
-### func \(MatchOutputBuilder\) [Nodes](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L423>)
+### func \(MatchOutputBuilder\) [Nodes](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L467>)
 
 ```go
 func (b MatchOutputBuilder) Nodes() []QueryNode
@@ -1328,7 +1324,7 @@ func (b MatchOutputBuilder) Nodes() []QueryNode
 Nodes returns the compiled AST node sequence before string compilation.
 
 <a name="MatchOutputBuilder.Offset"></a>
-### func \(MatchOutputBuilder\) [Offset](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L415>)
+### func \(MatchOutputBuilder\) [Offset](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L461>)
 
 ```go
 func (b MatchOutputBuilder) Offset(count int) MatchResultStage
@@ -1337,7 +1333,7 @@ func (b MatchOutputBuilder) Offset(count int) MatchResultStage
 Offset configures an offset clause in output stage.
 
 <a name="MatchOutputBuilder.Select"></a>
-### func \(MatchOutputBuilder\) [Select](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L390>)
+### func \(MatchOutputBuilder\) [Select](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L443>)
 
 ```go
 func (b MatchOutputBuilder) Select(vars ...string) MatchResultStage
@@ -1346,7 +1342,7 @@ func (b MatchOutputBuilder) Select(vars ...string) MatchResultStage
 Select adds a select clause with projected variables in output stage.
 
 <a name="MatchOutputBuilder.Sort"></a>
-### func \(MatchOutputBuilder\) [Sort](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L399>)
+### func \(MatchOutputBuilder\) [Sort](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L449>)
 
 ```go
 func (b MatchOutputBuilder) Sort(variable, direction string) MatchResultStage
@@ -1355,7 +1351,7 @@ func (b MatchOutputBuilder) Sort(variable, direction string) MatchResultStage
 Sort configures a sort clause in output stage.
 
 <a name="MatchResultStage"></a>
-## type [MatchResultStage](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L155-L164>)
+## type [MatchResultStage](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L228-L237>)
 
 MatchResultStage is the output stage for match queries. It supports fetch/select output shaping and pagination/sorting.
 
@@ -1373,7 +1369,7 @@ type MatchResultStage interface {
 ```
 
 <a name="MatchStage"></a>
-## type [MatchStage](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L135-L151>)
+## type [MatchStage](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L208-L224>)
 
 MatchStage is the pre\-output stage for match queries. It supports matching/mutation operations and can transition to MatchResultStage.
 
@@ -1398,7 +1394,7 @@ type MatchStage interface {
 ```
 
 <a name="FluentMatch"></a>
-### func [FluentMatch](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L203>)
+### func [FluentMatch](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L276>)
 
 ```go
 func FluentMatch(varName, typeName string) MatchStage
@@ -1407,7 +1403,7 @@ func FluentMatch(varName, typeName string) MatchStage
 FluentMatch starts a fluent query with a primary matched variable/type.
 
 <a name="FluentPatterns"></a>
-### func [FluentPatterns](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L212>)
+### func [FluentPatterns](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L285>)
 
 ```go
 func FluentPatterns(patterns ...Pattern) MatchStage
@@ -1440,7 +1436,7 @@ type OffsetClause struct {
 ```
 
 <a name="Offset"></a>
-### func [Offset](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L57>)
+### func [Offset](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L56>)
 
 ```go
 func Offset(count int) OffsetClause
@@ -1461,7 +1457,7 @@ type OrPattern struct {
 ```
 
 <a name="Or"></a>
-### func [Or](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L206>)
+### func [Or](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L205>)
 
 ```go
 func Or(alternatives ...[]Pattern) OrPattern
@@ -1470,7 +1466,7 @@ func Or(alternatives ...[]Pattern) OrPattern
 Or creates an OrPattern from multiple pattern alternatives. Each alternative is a slice of patterns that must all match.
 
 <a name="PaginatedSearchOptions"></a>
-## type [PaginatedSearchOptions](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L39-L46>)
+## type [PaginatedSearchOptions](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L41-L48>)
 
 PaginatedSearchOptions configures PaginatedSearch output and pagination behavior.
 
@@ -1498,7 +1494,7 @@ type Pattern interface {
 ```
 
 <a name="PrefixIdentifierMatcher"></a>
-## type [PrefixIdentifierMatcher](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L16-L18>)
+## type [PrefixIdentifierMatcher](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L18-L20>)
 
 PrefixIdentifierMatcher considers values with the configured prefix as IIDs.
 
@@ -1509,7 +1505,7 @@ type PrefixIdentifierMatcher struct {
 ```
 
 <a name="PrefixIdentifierMatcher.IsIID"></a>
-### func \(PrefixIdentifierMatcher\) [IsIID](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L21>)
+### func \(PrefixIdentifierMatcher\) [IsIID](<https://github.com/CaliLuke/go-typeql/blob/main/ast/fluent.go#L23>)
 
 ```go
 func (m PrefixIdentifierMatcher) IsIID(identifier string) bool
@@ -1530,7 +1526,7 @@ type PutClause struct {
 ```
 
 <a name="Put"></a>
-### func [Put](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L23>)
+### func [Put](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L22>)
 
 ```go
 func Put(statements ...Statement) PutClause
@@ -1623,7 +1619,7 @@ type RelationPattern struct {
 ```
 
 <a name="Relation"></a>
-### func [Relation](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L76>)
+### func [Relation](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L75>)
 
 ```go
 func Relation(varName, typeName string, rolePlayers []RolePlayer, constraints ...Constraint) RelationPattern
@@ -1652,7 +1648,7 @@ type RelationStatement struct {
 ```
 
 <a name="RelationStmt"></a>
-### func [RelationStmt](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L156>)
+### func [RelationStmt](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L155>)
 
 ```go
 func RelationStmt(typeName string, rolePlayers ...RolePlayer) RelationStatement
@@ -1675,7 +1671,7 @@ type RolePlayer struct {
 ```
 
 <a name="Role"></a>
-### func [Role](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L86>)
+### func [Role](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L85>)
 
 ```go
 func Role(roleName, playerVar string) RolePlayer
@@ -1696,7 +1692,7 @@ type SelectClause struct {
 ```
 
 <a name="Select"></a>
-### func [Select](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L47>)
+### func [Select](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L46>)
 
 ```go
 func Select(variables ...string) SelectClause
@@ -1719,7 +1715,7 @@ type SortClause struct {
 ```
 
 <a name="Sort"></a>
-### func [Sort](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L52>)
+### func [Sort](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L51>)
 
 ```go
 func Sort(variable, direction string) SortClause
@@ -1766,7 +1762,7 @@ type UpdateClause struct {
 ```
 
 <a name="Update"></a>
-### func [Update](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L33>)
+### func [Update](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L32>)
 
 ```go
 func Update(statements ...Statement) UpdateClause
@@ -1787,7 +1783,7 @@ type Value interface {
 ```
 
 <a name="ValueFromGo"></a>
-### func [ValueFromGo](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L234>)
+### func [ValueFromGo](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L233>)
 
 ```go
 func ValueFromGo(val any) Value
@@ -1815,7 +1811,7 @@ type ValueComparisonPattern struct {
 ```
 
 <a name="Cmp"></a>
-### func [Cmp](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L200>)
+### func [Cmp](<https://github.com/CaliLuke/go-typeql/blob/main/ast/builders.go#L199>)
 
 ```go
 func Cmp(variable, operator string, value any) ValueComparisonPattern

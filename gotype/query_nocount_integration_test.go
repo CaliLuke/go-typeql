@@ -10,10 +10,7 @@ import (
 )
 
 func TestIntegration_QueryNoCountOptionalEmptyAndRepeatedMatches(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-		_ = gotype.Register[TaggedDoc]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Person], gotype.Register[TaggedDoc])
 	ctx := context.Background()
 	people := gotype.MustNewManager[Person](db)
 	alice := &Person{Name: "Alice", Email: "alice@example.test"}
@@ -60,7 +57,7 @@ func TestIntegration_QueryNoCountOptionalEmptyAndRepeatedMatches(t *testing.T) {
 }
 
 func TestIntegration_QueryNoCountKeepsBoundWriteTransaction(t *testing.T) {
-	db := setupTestDBWith(t, func() { _ = gotype.Register[Person]() })
+	db := setupTestDBWith(t, gotype.Register[Person])
 	ctx := context.Background()
 	people := gotype.MustNewManager[Person](db)
 	if err := people.Insert(ctx, &Person{Name: "Alice", Email: "alice@example.test"}); err != nil {

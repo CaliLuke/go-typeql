@@ -1,4 +1,3 @@
-// Package gotype defines discrete migration operations.
 package gotype
 
 import "fmt"

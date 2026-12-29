@@ -1078,3 +1078,22 @@ func TestBuildRegistryData_StructJSONSchema(t *testing.T) {
 
 	compileGenerated(t, out)
 }
+
+func TestRegistryRequiredCardinalityAndVersion(t *testing.T) {
+	schema := &ParsedSchema{
+		Attributes: []AttributeSpec{{Name: "name", ValueType: "string"}},
+		Entities:   []EntitySpec{{Name: "person", Owns: []OwnsSpec{{Attribute: "name", Card: "1..1"}}}},
+	}
+	cfg := RegistryConfig{PackageName: "graph", SchemaVersion: `v1 "beta"`, JSONSchema: true}
+	data := BuildRegistryData(schema, cfg)
+	if required := data.EntityJSONSchema[0].Required; len(required) != 1 || required[0] != "name" {
+		t.Fatalf("required fields = %v", required)
+	}
+	var buf bytes.Buffer
+	if err := RenderRegistry(&buf, data); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), `const SchemaVersion = "v1 \"beta\""`) {
+		t.Fatalf("unexpected version constant:\n%s", buf.String())
+	}
+}

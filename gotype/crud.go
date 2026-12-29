@@ -1,4 +1,3 @@
-// Package gotype provides high-level TypeDB data mapping and CRUD operations.
 package gotype
 
 import (
@@ -74,16 +73,12 @@ func MustNewManager[T any](db *Database) *Manager[T] {
 // NewManagerWithTx creates a Manager bound to an existing transaction context.
 // All operations performed by this manager will use the provided transaction.
 func NewManagerWithTx[T any](tc *TransactionContext) (*Manager[T], error) {
-	info, err := lookupManagerInfo[T]()
+	mgr, err := NewManager[T](tc.db)
 	if err != nil {
 		return nil, err
 	}
-	return &Manager[T]{
-		db:       tc.db,
-		info:     info,
-		strategy: strategyFor(info.Kind),
-		tx:       tc.Tx(),
-	}, nil
+	mgr.tx = tc.Tx()
+	return mgr, nil
 }
 
 // MustNewManagerWithTx creates a Manager bound to an existing transaction
@@ -97,8 +92,7 @@ func MustNewManagerWithTx[T any](tc *TransactionContext) *Manager[T] {
 }
 
 func lookupManagerInfo[T any]() (*ModelInfo, error) {
-	var zero T
-	t := reflect.TypeOf(zero)
+	t := reflect.TypeFor[T]()
 	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
@@ -117,47 +111,7 @@ func lookupManagerInfo[T any]() (*ModelInfo, error) {
 func (m *Manager[T]) Insert(ctx context.Context, instance *T) error {
 	ctx, span := m.startOp(ctx, "gotype.Manager.Insert")
 	defer span.End(nil)
-	if instance == nil {
-		return fmt.Errorf("insert %s: instance must not be nil", m.info.TypeName)
-	}
-	if err := checkCtx(ctx, "insert", m.info.TypeName); err != nil {
-		return err
-	}
-	if err := m.validateKeyAttributes("insert", instance); err != nil {
-		return err
-	}
-	insertQuery, err := m.strategy.BuildInsertQuery(m.info, instance, "e")
-	if err != nil {
-		return fmt.Errorf("insert %s: build query: %w", m.info.TypeName, err)
-	}
-
-	tx, autoCommit, err := m.writeTx(ctx)
-	if err != nil {
-		return fmt.Errorf("insert %s: %w", m.info.TypeName, err)
-	}
-	if autoCommit {
-		defer tx.Close()
-	}
-
-	// Execute insert with fetch - single query now returns IID
-	results, err := tx.QueryWithContext(ctx, insertQuery)
-	if err != nil {
-		return fmt.Errorf("insert %s: %w", m.info.TypeName, err)
-	}
-
-	// Parse IID from insert result (fetch clause returns it)
-	if len(results) == 1 {
-		if iid := extractIID(results[0]); iid != "" {
-			setIIDOnInfo(instance, m.info, iid)
-		}
-	}
-
-	if autoCommit {
-		if err := tx.Commit(); err != nil {
-			return fmt.Errorf("insert %s: commit: %w", m.info.TypeName, err)
-		}
-	}
-	return nil
+	return m.writeOne(ctx, "insert", instance)
 }
 
 // Get retrieves instances of T that match the specified attribute filters.
@@ -165,21 +119,7 @@ func (m *Manager[T]) Insert(ctx context.Context, instance *T) error {
 func (m *Manager[T]) Get(ctx context.Context, filters map[string]any) ([]*T, error) {
 	ctx, span := m.startOp(ctx, "gotype.Manager.Get")
 	defer span.End(nil)
-	matchQuery, err := m.buildFilteredMatch("e", filters)
-	if err != nil {
-		return nil, fmt.Errorf("get %s: build match: %w", m.info.TypeName, err)
-	}
-	fetchQuery, err := m.strategy.BuildFetchAll(m.info, "e")
-	if err != nil {
-		return nil, fmt.Errorf("get %s: build fetch: %w", m.info.TypeName, err)
-	}
-	query := matchQuery + "\n" + fetchQuery
-
-	instances, err := m.readHydrated(ctx, query)
-	if err != nil {
-		return nil, fmt.Errorf("get %s: %w", m.info.TypeName, err)
-	}
-	return instances, nil
+	return m.getFiltered(ctx, filters, false, "get")
 }
 
 // GetOne retrieves exactly one instance of T matching the specified attribute
@@ -215,24 +155,39 @@ func (m *Manager[T]) All(ctx context.Context) ([]*T, error) {
 func (m *Manager[T]) GetWithRoles(ctx context.Context, filters map[string]any) ([]*T, error) {
 	ctx, span := m.startOp(ctx, "gotype.Manager.GetWithRoles")
 	defer span.End(nil)
-	matchQuery, err := m.buildFilteredMatch("e", filters)
-	if err != nil {
-		return nil, fmt.Errorf("get_with_roles %s: build match: %w", m.info.TypeName, err)
-	}
-	matchAdditions, fetchQuery, err := m.strategy.BuildFetchWithRoles(m.info, "e")
-	if err != nil {
-		return nil, fmt.Errorf("get_with_roles %s: build fetch: %w", m.info.TypeName, err)
-	}
-	if matchAdditions != "" {
-		matchQuery += "\n" + matchAdditions
-	}
-	query := matchQuery + "\n" + fetchQuery
+	return m.getFiltered(ctx, filters, true, "get_with_roles")
+}
 
+func (m *Manager[T]) getFiltered(ctx context.Context, filters map[string]any, withRoles bool, op string) ([]*T, error) {
+	query, err := m.filteredQuery(filters, withRoles)
+	if err != nil {
+		return nil, fmt.Errorf("%s %s: %w", op, m.info.TypeName, err)
+	}
 	instances, err := m.readHydrated(ctx, query)
 	if err != nil {
-		return nil, fmt.Errorf("get_with_roles %s: %w", m.info.TypeName, err)
+		return nil, fmt.Errorf("%s %s: %w", op, m.info.TypeName, err)
 	}
 	return instances, nil
+}
+
+func (m *Manager[T]) filteredQuery(filters map[string]any, withRoles bool) (string, error) {
+	match, err := m.buildFilteredMatch("e", filters)
+	if err != nil {
+		return "", fmt.Errorf("build match: %w", err)
+	}
+	var additions, fetch string
+	if withRoles {
+		additions, fetch, err = m.strategy.BuildFetchWithRoles(m.info, "e")
+	} else {
+		fetch, err = m.strategy.BuildFetchAll(m.info, "e")
+	}
+	if err != nil {
+		return "", fmt.Errorf("build fetch: %w", err)
+	}
+	if additions != "" {
+		match += "\n" + additions
+	}
+	return match + "\n" + fetch, nil
 }
 
 // GetByIID retrieves a single instance of T by its internal instance ID (IID).
@@ -267,31 +222,30 @@ func (m *Manager[T]) GetByIID(ctx context.Context, iid string) (*T, error) {
 func (m *Manager[T]) Update(ctx context.Context, instance *T) error {
 	ctx, span := m.startOp(ctx, "gotype.Manager.Update")
 	defer span.End(nil)
-	if instance == nil {
-		return fmt.Errorf("update %s: instance must not be nil", m.info.TypeName)
+	if _, err := m.instanceIID(instance); err != nil {
+		return fmt.Errorf("update %s: %w", m.info.TypeName, err)
 	}
-	if err := checkCtx(ctx, "update", m.info.TypeName); err != nil {
-		return err
-	}
-	iid := getIIDOfInfo(instance, m.info)
-	if iid == "" {
-		return fmt.Errorf("update %s: instance has no IID", m.info.TypeName)
-	}
-
-	return m.withWriteTx(ctx, "update", m.writeTx, func(tx Tx) error {
+	return m.withWriteTx(ctx, "update", func(tx Tx) error {
 		return m.updateInstanceInTx(ctx, tx, instance)
 	})
 }
 
-// updateInstanceInTx performs a batched update within an existing transaction.
-// It issues one delete query to remove all non-key attribute values, then one
-// insert query to set the new values, minimizing round-trips.
-func (m *Manager[T]) updateInstanceInTx(ctx context.Context, tx Tx, instance *T) error {
+func (m *Manager[T]) instanceIID(instance *T) (string, error) {
+	if instance == nil {
+		return "", fmt.Errorf("instance must not be nil")
+	}
 	iid := getIIDOfInfo(instance, m.info)
 	if iid == "" {
-		return fmt.Errorf("update %s: instance has no IID", m.info.TypeName)
+		return "", fmt.Errorf("instance has no IID")
 	}
+	return iid, validateIID(iid)
+}
 
+func (m *Manager[T]) updateInstanceInTx(ctx context.Context, tx Tx, instance *T) error {
+	iid, err := m.instanceIID(instance)
+	if err != nil {
+		return fmt.Errorf("update %s: %w", m.info.TypeName, err)
+	}
 	v := reflectValue(instance)
 
 	// Collect non-key attribute names for deletion, and new values for insertion.
@@ -371,45 +325,31 @@ func WithStrict() DeleteOption {
 func (m *Manager[T]) Delete(ctx context.Context, instance *T, opts ...DeleteOption) error {
 	ctx, span := m.startOp(ctx, "gotype.Manager.Delete")
 	defer span.End(nil)
-	if instance == nil {
-		return fmt.Errorf("delete %s: instance must not be nil", m.info.TypeName)
+	iid, err := m.instanceIID(instance)
+	if err != nil {
+		return fmt.Errorf("delete %s: %w", m.info.TypeName, err)
 	}
-	if err := checkCtx(ctx, "delete", m.info.TypeName); err != nil {
-		return err
-	}
-	iid := getIIDOfInfo(instance, m.info)
-	if iid == "" {
-		return fmt.Errorf("delete %s: instance has no IID", m.info.TypeName)
-	}
-
 	cfg := deleteConfig{}
 	for _, o := range opts {
 		o(&cfg)
 	}
 
-	if cfg.strict {
-		count, err := m.countByIID(ctx, iid)
-		if err != nil {
-			return fmt.Errorf("delete %s: strict check: %w", m.info.TypeName, err)
+	return m.withWriteTx(ctx, "delete", func(tx Tx) error {
+		if cfg.strict {
+			count, err := m.countByIID(ctx, tx, iid)
+			if err != nil {
+				return fmt.Errorf("delete %s: strict check: %w", m.info.TypeName, err)
+			}
+			if count == 0 {
+				return fmt.Errorf("delete %s: instance not found (strict mode)", m.info.TypeName)
+			}
 		}
-		if count == 0 {
-			return fmt.Errorf("delete %s: instance not found (strict mode)", m.info.TypeName)
-		}
-	}
-
-	query := fmt.Sprintf("match\n$e isa %s, iid %s;\ndelete $e;", m.info.TypeName, iid)
-	if m.tx != nil {
-		_, err := m.tx.QueryWithContext(ctx, query)
-		if err != nil {
+		query := fmt.Sprintf("match\n$e isa %s, iid %s;\ndelete $e;", m.info.TypeName, iid)
+		if _, err := tx.QueryWithContext(ctx, query); err != nil {
 			return fmt.Errorf("delete %s: %w", m.info.TypeName, err)
 		}
 		return nil
-	}
-	_, err := m.db.ExecuteWrite(ctx, query)
-	if err != nil {
-		return fmt.Errorf("delete %s: %w", m.info.TypeName, err)
-	}
-	return nil
+	})
 }
 
 const deleteBatchSize = 32
@@ -434,14 +374,8 @@ func (m *Manager[T]) DeleteMany(ctx context.Context, instances []*T, opts ...Del
 	iids := make([]string, 0, len(instances))
 	firstIndex := make(map[string]int, len(instances))
 	for i, inst := range instances {
-		if inst == nil {
-			return fmt.Errorf("delete_many %s[%d]: instance must not be nil", m.info.TypeName, i)
-		}
-		iid := getIIDOfInfo(inst, m.info)
-		if iid == "" {
-			return fmt.Errorf("delete_many %s[%d]: instance has no IID", m.info.TypeName, i)
-		}
-		if err := validateIID(iid); err != nil {
+		iid, err := m.instanceIID(inst)
+		if err != nil {
 			return fmt.Errorf("delete_many %s[%d]: %w", m.info.TypeName, i, err)
 		}
 		key := strings.ToLower(iid)
@@ -451,29 +385,28 @@ func (m *Manager[T]) DeleteMany(ctx context.Context, instances []*T, opts ...Del
 		}
 	}
 
-	// Strict mode pre-checks each bounded group before opening a write tx.
-	if cfg.strict {
-		for start := 0; start < len(iids); start += deleteBatchSize {
-			end := min(start+deleteBatchSize, len(iids))
-			query := m.deleteManyMatch(iids[start:end]) + `fetch { "_iid": iid($e) };`
-			results, err := m.readQuery(ctx, query)
-			if err != nil {
-				return fmt.Errorf("delete_many %s[%d]: strict check: %w", m.info.TypeName, firstIndex[strings.ToLower(iids[start])], err)
-			}
-			found := make(map[string]bool, len(results))
-			for _, result := range results {
-				found[strings.ToLower(extractIID(result))] = true
-			}
-			for _, iid := range iids[start:end] {
-				key := strings.ToLower(iid)
-				if !found[key] {
-					return fmt.Errorf("delete_many %s[%d]: instance not found (strict mode)", m.info.TypeName, firstIndex[key])
+	return m.withWriteTx(ctx, "delete_many", func(tx Tx) error {
+		if cfg.strict {
+			for start := 0; start < len(iids); start += deleteBatchSize {
+				end := min(start+deleteBatchSize, len(iids))
+				query := m.deleteManyMatch(iids[start:end]) + `fetch { "_iid": iid($e) };`
+				results, err := tx.QueryWithContext(ctx, query)
+				if err != nil {
+					return fmt.Errorf("delete_many %s[%d]: strict check: %w", m.info.TypeName, firstIndex[strings.ToLower(iids[start])], err)
+				}
+				found := make(map[string]bool, len(results))
+				for _, result := range results {
+					found[strings.ToLower(extractIID(result))] = true
+				}
+				for _, iid := range iids[start:end] {
+					key := strings.ToLower(iid)
+					if !found[key] {
+						return fmt.Errorf("delete_many %s[%d]: instance not found (strict mode)", m.info.TypeName, firstIndex[key])
+					}
 				}
 			}
 		}
-	}
 
-	return m.withWriteTx(ctx, "delete_many", m.writeTx, func(tx Tx) error {
 		for start := 0; start < len(iids); start += deleteBatchSize {
 			end := min(start+deleteBatchSize, len(iids))
 			query := m.deleteManyMatch(iids[start:end]) + "delete $e;"
@@ -500,17 +433,12 @@ func (m *Manager[T]) UpdateMany(ctx context.Context, instances []*T) error {
 		return nil
 	}
 
-	// Validate all instances are non-nil and have IIDs
 	for i, inst := range instances {
-		if inst == nil {
-			return fmt.Errorf("update_many %s[%d]: instance must not be nil", m.info.TypeName, i)
-		}
-		if getIIDOfInfo(inst, m.info) == "" {
-			return fmt.Errorf("update_many %s[%d]: instance has no IID", m.info.TypeName, i)
+		if _, err := m.instanceIID(inst); err != nil {
+			return fmt.Errorf("update_many %s[%d]: %w", m.info.TypeName, i, err)
 		}
 	}
-
-	return m.withWriteTx(ctx, "update_many", m.writeTx, func(tx Tx) error {
+	return m.withWriteTx(ctx, "update_many", func(tx Tx) error {
 		return m.persistUpdatesInTx(ctx, tx, instances, "update_many")
 	})
 }
@@ -522,38 +450,60 @@ func (m *Manager[T]) UpdateMany(ctx context.Context, instances []*T) error {
 func (m *Manager[T]) Put(ctx context.Context, instance *T) error {
 	ctx, span := m.startOp(ctx, "gotype.Manager.Put")
 	defer span.End(nil)
-	if instance == nil {
-		return fmt.Errorf("put %s: instance must not be nil", m.info.TypeName)
-	}
-	if err := checkCtx(ctx, "put", m.info.TypeName); err != nil {
-		return err
-	}
-	if err := m.validateKeyAttributes("put", instance); err != nil {
-		return err
-	}
-	putQuery, err := m.buildPutWithIID(instance, "e")
-	if err != nil {
-		return fmt.Errorf("put %s: build query: %w", m.info.TypeName, err)
-	}
+	return m.writeOne(ctx, "put", instance)
+}
 
-	var pendingIID string
-	err = m.withWriteTx(ctx, "put", m.writeTx, func(tx Tx) error {
-		results, err := tx.QueryWithContext(ctx, putQuery)
+func (m *Manager[T]) writeOne(ctx context.Context, op string, instance *T) error {
+	if instance == nil {
+		return fmt.Errorf("%s %s: instance must not be nil", op, m.info.TypeName)
+	}
+	if err := checkCtx(ctx, op, m.info.TypeName); err != nil {
+		return err
+	}
+	if err := m.validateKeyAttributes(op, instance); err != nil {
+		return err
+	}
+	query, err := m.buildWrite(op, instance, "e")
+	if err != nil {
+		return fmt.Errorf("%s %s: build query: %w", op, m.info.TypeName, err)
+	}
+	var iid string
+	err = m.withWriteTx(ctx, op, func(tx Tx) error {
+		var err error
+		iid, err = m.writeReturningIID(ctx, tx, op, query)
 		if err != nil {
-			return fmt.Errorf("put %s: %w", m.info.TypeName, err)
-		}
-		if len(m.info.KeyFields) > 0 && len(results) == 1 {
-			pendingIID = extractIID(results[0])
+			return fmt.Errorf("%s %s: %w", op, m.info.TypeName, err)
 		}
 		return nil
 	})
+	if err == nil && iid != "" {
+		setIIDOnInfo(instance, m.info, iid)
+	}
+	return err
+}
+
+func (m *Manager[T]) writeReturningIID(ctx context.Context, tx Tx, op, query string) (string, error) {
+	results, err := tx.QueryWithContext(ctx, query)
 	if err != nil {
-		return err
+		return "", err
 	}
-	if pendingIID != "" {
-		setIIDOnInfo(instance, m.info, pendingIID)
+	// A missing role player matches no rows. Require a result even for
+	// keyless relations, but keep their Put contract of no assigned IID.
+	keylessPut := op == "put" && len(m.info.KeyFields) == 0
+	if keylessPut && m.info.Kind != ModelKindRelation {
+		return "", nil
 	}
-	return nil
+	if len(results) != 1 {
+		return "", fmt.Errorf("expected one IID result, got %d", len(results))
+	}
+	iid := extractIID(results[0])
+	if iid == "" {
+		return "", fmt.Errorf("write result has no IID")
+	}
+	if keylessPut {
+		return "", nil
+	}
+	return iid, nil
 }
 
 // PutMany upserts multiple instances in a single transaction.
@@ -562,77 +512,7 @@ func (m *Manager[T]) Put(ctx context.Context, instance *T) error {
 func (m *Manager[T]) PutMany(ctx context.Context, instances []*T) error {
 	ctx, span := m.startOp(ctx, "gotype.Manager.PutMany")
 	defer span.End(nil)
-	if len(instances) == 0 {
-		return nil
-	}
-
-	for i, inst := range instances {
-		if inst == nil {
-			return fmt.Errorf("put_many %s[%d]: instance must not be nil", m.info.TypeName, i)
-		}
-		if err := m.validateKeyAttributes("put", inst); err != nil {
-			return fmt.Errorf("put_many %s[%d]: %w", m.info.TypeName, i, err)
-		}
-	}
-
-	hasKeys := len(m.info.KeyFields) > 0
-	pendingIIDs := make([]string, len(instances))
-	err := m.withWriteTx(ctx, "put_many", m.newWriteTx, func(tx Tx) error {
-		if used, err := m.putManyBatched(ctx, tx, instances, pendingIIDs); used {
-			return err
-		}
-		for i, inst := range instances {
-			varName := fmt.Sprintf("e%d", i)
-			putQuery, err := m.buildPutWithIID(inst, varName)
-			if err != nil {
-				return fmt.Errorf("put_many %s[%d]: build query: %w", m.info.TypeName, i, err)
-			}
-
-			results, err := tx.QueryWithContext(ctx, putQuery)
-			if err != nil {
-				return fmt.Errorf("put_many %s[%d]: %w", m.info.TypeName, i, err)
-			}
-			if hasKeys && len(results) == 1 {
-				pendingIIDs[i] = extractIID(results[0])
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-
-	for i, iid := range pendingIIDs {
-		if iid != "" {
-			setIIDOnInfo(instances[i], m.info, iid)
-		}
-	}
-
-	return nil
-}
-
-func (m *Manager[T]) buildPutWithIID(instance *T, varName string) (string, error) {
-	query, err := m.strategy.BuildPutQuery(m.info, instance, varName)
-	if err != nil || len(m.info.KeyFields) == 0 {
-		return query, err
-	}
-	return appendIIDFetch(query, varName)
-}
-
-// countByIID checks if an instance with the given IID exists.
-func (m *Manager[T]) countByIID(ctx context.Context, iid string) (int64, error) {
-	if err := validateIID(iid); err != nil {
-		return 0, err
-	}
-	query := fmt.Sprintf("match\n$e isa %s, iid %s;\nreduce $count = count($e);", m.info.TypeName, iid)
-	results, err := m.readQuery(ctx, query)
-	if err != nil {
-		return 0, err
-	}
-	if len(results) == 0 {
-		return 0, nil
-	}
-	return countFromResult(results[0])
+	return m.writeMany(ctx, "put", instances)
 }
 
 // InsertMany inserts multiple instances in a single transaction. For scalar
@@ -641,39 +521,38 @@ func (m *Manager[T]) countByIID(ctx context.Context, iid string) (int64, error) 
 func (m *Manager[T]) InsertMany(ctx context.Context, instances []*T) error {
 	ctx, span := m.startOp(ctx, "gotype.Manager.InsertMany")
 	defer span.End(nil)
+	return m.writeMany(ctx, "insert", instances)
+}
+
+func (m *Manager[T]) writeMany(ctx context.Context, keyword string, instances []*T) error {
 	if len(instances) == 0 {
 		return nil
 	}
-
-	pendingIIDs := make([]string, len(instances))
-	err := m.withWriteTx(ctx, "insert_many", m.newWriteTx, func(tx Tx) error {
-		if used, err := m.insertManyBatched(ctx, tx, instances, pendingIIDs); used {
+	op := keyword + "_many"
+	if err := checkCtx(ctx, op, m.info.TypeName); err != nil {
+		return err
+	}
+	for i, inst := range instances {
+		if inst == nil {
+			return fmt.Errorf("%s %s[%d]: instance must not be nil", op, m.info.TypeName, i)
+		}
+		if err := m.validateKeyAttributes(keyword, inst); err != nil {
+			return fmt.Errorf("%s %s[%d]: %w", op, m.info.TypeName, i, err)
+		}
+	}
+	pending := make([]string, len(instances))
+	err := m.withWriteTx(ctx, op, func(tx Tx) error {
+		if used, err := m.writeBatched(ctx, tx, keyword, instances, pending); used {
 			return err
 		}
 		for i, inst := range instances {
-			if inst == nil {
-				return fmt.Errorf("insert_many %s[%d]: instance must not be nil", m.info.TypeName, i)
-			}
-			if err := m.validateKeyAttributes("insert", inst); err != nil {
-				return fmt.Errorf("insert_many %s[%d]: %w", m.info.TypeName, i, err)
-			}
-			varName := fmt.Sprintf("e%d", i)
-			insertQuery, err := m.strategy.BuildInsertQuery(m.info, inst, varName)
+			query, err := m.buildWrite(keyword, inst, fmt.Sprintf("e%d", i))
 			if err != nil {
-				return fmt.Errorf("insert_many %s[%d]: build query: %w", m.info.TypeName, i, err)
+				return fmt.Errorf("%s %s[%d]: build query: %w", op, m.info.TypeName, i, err)
 			}
-
-			// Execute insert with fetch - get IID in same query
-			results, err := tx.QueryWithContext(ctx, insertQuery)
+			pending[i], err = m.writeReturningIID(ctx, tx, keyword, query)
 			if err != nil {
-				return fmt.Errorf("insert_many %s[%d]: %w", m.info.TypeName, i, err)
-			}
-
-			// Parse IID from insert result (fetch clause returns it)
-			if len(results) == 1 {
-				if iid := extractIID(results[0]); iid != "" {
-					pendingIIDs[i] = iid
-				}
+				return fmt.Errorf("%s %s[%d]: %w", op, m.info.TypeName, i, err)
 			}
 		}
 		return nil
@@ -681,14 +560,36 @@ func (m *Manager[T]) InsertMany(ctx context.Context, instances []*T) error {
 	if err != nil {
 		return err
 	}
-
-	for i, iid := range pendingIIDs {
+	for i, iid := range pending {
 		if iid != "" {
 			setIIDOnInfo(instances[i], m.info, iid)
 		}
 	}
-
 	return nil
+}
+
+func (m *Manager[T]) buildWrite(keyword string, instance *T, varName string) (string, error) {
+	if keyword == "insert" {
+		return m.strategy.BuildInsertQuery(m.info, instance, varName)
+	}
+	query, err := m.strategy.BuildPutQuery(m.info, instance, varName)
+	if err != nil || (m.info.Kind != ModelKindRelation && len(m.info.KeyFields) == 0) {
+		return query, err
+	}
+	return appendIIDFetch(query, varName)
+}
+
+// countByIID checks if an instance with the given IID exists.
+func (m *Manager[T]) countByIID(ctx context.Context, tx Tx, iid string) (int64, error) {
+	query := fmt.Sprintf("match\n$e isa %s, iid %s;\nreduce $count = count($e);", m.info.TypeName, iid)
+	results, err := tx.QueryWithContext(ctx, query)
+	if err != nil {
+		return 0, err
+	}
+	if len(results) == 0 {
+		return 0, nil
+	}
+	return countFromResult(results[0])
 }
 
 // GetByIIDPolymorphic fetches a single instance by IID with polymorphic type resolution.
@@ -700,37 +601,11 @@ func (m *Manager[T]) InsertMany(ctx context.Context, instances []*T) error {
 func (m *Manager[T]) GetByIIDPolymorphic(ctx context.Context, iid string) (*T, string, error) {
 	ctx, span := m.startOp(ctx, "gotype.Manager.GetByIIDPolymorphic")
 	defer span.End(nil)
-	if err := checkCtx(ctx, "get_by_iid_polymorphic", m.info.TypeName); err != nil {
+	row, typeLabel, err := m.polymorphicRow(ctx, iid, "get_by_iid_polymorphic")
+	if err != nil || row == nil {
 		return nil, "", err
 	}
-	if err := validateIID(iid); err != nil {
-		return nil, "", fmt.Errorf("get_by_iid_polymorphic %s: %w", m.info.TypeName, err)
-	}
-
-	// Single query fetches type label + union of all subtype fields
-	matchQuery := fmt.Sprintf("match\n$e isa! $t, iid %s;\n$t sub %s;", iid, m.info.TypeName)
-	fetchQuery, err := buildPolymorphicFetch(m.info, "e")
-	if err != nil {
-		return nil, "", fmt.Errorf("get_by_iid_polymorphic %s: build fetch: %w", m.info.TypeName, err)
-	}
-	query := matchQuery + "\n" + fetchQuery
-
-	results, err := m.readQuery(ctx, query)
-	if err != nil {
-		return nil, "", fmt.Errorf("get_by_iid_polymorphic %s: %w", m.info.TypeName, err)
-	}
-	if len(results) == 0 {
-		return nil, "", nil
-	}
-
-	typeLabel := ""
-	if tl, ok := lookupResultValue(results[0], "_type"); ok {
-		if s, ok := tl.(string); ok {
-			typeLabel = s
-		}
-	}
-
-	instance, err := HydrateNew[T](results[0])
+	instance, err := hydrateNewWithInfo[T](m.info, row)
 	if err != nil {
 		return nil, "", fmt.Errorf("hydrate %s: %w", m.info.TypeName, err)
 	}
@@ -745,41 +620,44 @@ func (m *Manager[T]) GetByIIDPolymorphic(ctx context.Context, iid string) (*T, s
 func (m *Manager[T]) GetByIIDPolymorphicAny(ctx context.Context, iid string) (any, string, error) {
 	ctx, span := m.startOp(ctx, "gotype.Manager.GetByIIDPolymorphicAny")
 	defer span.End(nil)
-	if err := checkCtx(ctx, "get_by_iid_polymorphic_any", m.info.TypeName); err != nil {
+	row, typeLabel, err := m.polymorphicRow(ctx, iid, "get_by_iid_polymorphic_any")
+	if err != nil || row == nil {
+		return nil, "", err
+	}
+	instance, err := HydrateAny(row)
+	if err != nil {
+		return nil, "", fmt.Errorf("hydrate_any %s: %w", typeLabel, err)
+	}
+	return instance, typeLabel, nil
+}
+
+func (m *Manager[T]) polymorphicRow(ctx context.Context, iid, op string) (map[string]any, string, error) {
+	if err := checkCtx(ctx, op, m.info.TypeName); err != nil {
 		return nil, "", err
 	}
 	if err := validateIID(iid); err != nil {
-		return nil, "", fmt.Errorf("get_by_iid_polymorphic_any %s: %w", m.info.TypeName, err)
+		return nil, "", fmt.Errorf("%s %s: %w", op, m.info.TypeName, err)
 	}
 
 	// Single query fetches type label + union of all subtype fields
 	matchQuery := fmt.Sprintf("match\n$e isa! $t, iid %s;\n$t sub %s;", iid, m.info.TypeName)
 	fetchQuery, err := buildPolymorphicFetch(m.info, "e")
 	if err != nil {
-		return nil, "", fmt.Errorf("get_by_iid_polymorphic_any %s: build fetch: %w", m.info.TypeName, err)
+		return nil, "", fmt.Errorf("%s %s: build fetch: %w", op, m.info.TypeName, err)
 	}
 	query := matchQuery + "\n" + fetchQuery
 
 	results, err := m.readQuery(ctx, query)
 	if err != nil {
-		return nil, "", fmt.Errorf("get_by_iid_polymorphic_any %s: %w", m.info.TypeName, err)
+		return nil, "", fmt.Errorf("%s %s: %w", op, m.info.TypeName, err)
 	}
 	if len(results) == 0 {
 		return nil, "", nil
 	}
 
-	typeLabel := ""
-	if tl, ok := lookupResultValue(results[0], "_type"); ok {
-		if s, ok := tl.(string); ok {
-			typeLabel = s
-		}
-	}
-
-	instance, err := HydrateAny(results[0])
-	if err != nil {
-		return nil, "", fmt.Errorf("hydrate_any %s: %w", typeLabel, err)
-	}
-	return instance, typeLabel, nil
+	label, _ := lookupResultValue(results[0], "_type")
+	typeLabel, _ := label.(string)
+	return results[0], typeLabel, nil
 }
 
 // --- Transaction helpers ---
@@ -792,39 +670,27 @@ func checkCtx(ctx context.Context, op, typeName string) error {
 	return nil
 }
 
-// writeTx returns the bound transaction or creates a new write transaction,
-// honoring context cancellation while acquiring it.
-// If a bound tx is used, autoCommit is false (caller manages lifecycle).
-func (m *Manager[T]) writeTx(ctx context.Context) (tx Tx, autoCommit bool, err error) {
-	if m.tx != nil {
-		return m.tx, false, nil
+// Only the owner of a transaction can commit or close it.
+func (m *Manager[T]) withWriteTx(ctx context.Context, op string, fn func(Tx) error) error {
+	if err := checkCtx(ctx, op, m.info.TypeName); err != nil {
+		return err
 	}
-	return m.newWriteTx(ctx)
-}
-
-// newWriteTx always opens a fresh write transaction, ignoring any bound tx.
-func (m *Manager[T]) newWriteTx(ctx context.Context) (Tx, bool, error) {
-	tx, err := m.db.TransactionContext(ctx, WriteTransaction)
-	if err != nil {
-		return nil, false, err
-	}
-	return tx, true, nil
-}
-
-func (m *Manager[T]) withWriteTx(ctx context.Context, op string, open func(context.Context) (Tx, bool, error), fn func(Tx) error) error {
-	tx, autoCommit, err := open(ctx)
-	if err != nil {
-		return fmt.Errorf("%s %s: %w", op, m.info.TypeName, err)
-	}
-	if autoCommit {
+	tx := m.tx
+	if tx == nil {
+		var err error
+		tx, err = m.db.TransactionContext(ctx, WriteTransaction)
+		if err != nil {
+			return fmt.Errorf("%s %s: %w", op, m.info.TypeName, err)
+		}
 		defer tx.Close()
 	}
-
 	if err := fn(tx); err != nil {
 		return err
 	}
-
-	if autoCommit {
+	if err := checkCtx(ctx, op, m.info.TypeName); err != nil {
+		return err
+	}
+	if m.tx == nil {
 		if err := tx.Commit(); err != nil {
 			return fmt.Errorf("%s %s: commit: %w", op, m.info.TypeName, err)
 		}
@@ -835,54 +701,16 @@ func (m *Manager[T]) withWriteTx(ctx context.Context, op string, open func(conte
 // readQuery executes a read query using the bound tx or a new read transaction.
 func (m *Manager[T]) readQuery(ctx context.Context, query string) ([]map[string]any, error) {
 	if m.tx != nil {
-		return m.tx.QueryWithContext(ctx, query)
-	}
-	return m.db.ExecuteRead(ctx, query)
-}
-
-// readHydrated consumes rows directly when the transaction supports it.
-// Other transaction implementations keep the existing materialized path.
-func (m *Manager[T]) readHydrated(ctx context.Context, query string) ([]*T, error) {
-	if m.tx != nil {
-		return m.hydrateQueryRows(ctx, m.tx, query)
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, fmt.Errorf("read: context cancelled: %w", err)
-	}
-	tx, err := m.db.openTransaction(ctx, ReadTransaction)
-	if err != nil {
-		return nil, fmt.Errorf("open read transaction: %w", err)
-	}
-	defer tx.Close()
-	return m.hydrateQueryRows(ctx, tx, query)
-}
-
-func (m *Manager[T]) hydrateQueryRows(ctx context.Context, tx Tx, query string) ([]*T, error) {
-	rowTx, ok := tx.(rowQueryTx)
-	if !ok {
-		rows, err := tx.QueryWithContext(ctx, query)
+		rows, err := m.tx.QueryWithContext(ctx, query)
 		if err != nil {
 			return nil, err
 		}
-		return m.hydrateResults(rows)
-	}
-
-	var instances []*T
-	err := rowTx.QueryEachWithContext(ctx, query, func(rowCount int, row map[string]any) error {
-		if instances == nil {
-			instances = make([]*T, 0, rowCount)
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
-		instance, err := hydrateNewWithInfo[T](m.info, row)
-		if err != nil {
-			return fmt.Errorf("hydrate %s: %w", m.info.TypeName, err)
-		}
-		instances = append(instances, instance)
-		return nil
-	})
-	if err != nil {
-		return nil, err
+		return rows, nil
 	}
-	return instances, nil
+	return m.db.ExecuteRead(ctx, query)
 }
 
 // --- Internal helpers ---
@@ -953,22 +781,6 @@ func (m *Manager[T]) validateKeyAttributes(op string, instance *T) error {
 	return nil
 }
 
-func (m *Manager[T]) hydrateResults(results []map[string]any) ([]*T, error) {
-	if len(results) == 0 {
-		return nil, nil
-	}
-
-	instances := make([]*T, 0, len(results))
-	for _, row := range results {
-		instance, err := hydrateNewWithInfo[T](m.info, row)
-		if err != nil {
-			return nil, fmt.Errorf("hydrate %s: %w", m.info.TypeName, err)
-		}
-		instances = append(instances, instance)
-	}
-	return instances, nil
-}
-
 // getIIDOfInfo extracts the IID from any entity or relation pointer using
 // the already-resolved model info when available.
 func getIIDOfInfo[T any](instance *T, info *ModelInfo) string {
@@ -1006,7 +818,16 @@ func extractIID(result map[string]any) string {
 // plus the union of all attribute fields from the base type and all registered
 // subtypes. This allows polymorphic retrieval in a single query.
 func buildPolymorphicFetch(info *ModelInfo, varName string) (string, error) {
-	subtypes := SubtypesOf(info.TypeName)
+	// RegisteredTypes orders parents before children. Include every
+	// descendant so a concrete grandchild does not lose its own fields.
+	family := map[string]bool{info.TypeName: true}
+	var subtypes []*ModelInfo
+	for _, sub := range RegisteredTypes() {
+		if family[sub.Supertype] {
+			family[sub.TypeName] = true
+			subtypes = append(subtypes, sub)
+		}
+	}
 	signature := polymorphicProjectionSignature(info, subtypes)
 	_, fetch, err := cachedProjection(info, "polymorphic", varName, signature, func() (string, string, error) {
 		query, err := compilePolymorphicFetch(info, varName, subtypes)
@@ -1020,18 +841,26 @@ func compilePolymorphicFetch(info *ModelInfo, varName string, subtypes []*ModelI
 	items = append(items, ast.FetchFunc("_iid", "iid", "$"+varName))
 	items = append(items, ast.FetchFunc("_type", "label", "$t"))
 
-	for _, fi := range info.Fields {
-		items = appendFetchField(items, fi, varName)
-	}
-	// Add subtype-only fields
-	for _, sub := range subtypes {
-		for _, fi := range sub.Fields {
-			if _, exists := fieldByName(info.Fields, fi.Tag.Name); !exists {
-				items = appendFetchField(items, fi, varName)
+	// A list projection works for both single-valued and multi-valued
+	// owners. Keep the field order independent of the cardinality.
+	positions := make(map[string]int, len(info.Fields))
+	addFields := func(model *ModelInfo) {
+		for _, fi := range model.Fields {
+			name := fi.Tag.Name
+			if i, ok := positions[name]; ok {
+				if fi.IsSlice {
+					items[i] = ast.FetchAttributeList{Key: name, Var: "$" + varName, AttrName: name}
+				}
+				continue
 			}
+			positions[name] = len(items)
+			items = appendFetchField(items, fi, varName)
 		}
 	}
-
+	addFields(info)
+	for _, sub := range subtypes {
+		addFields(sub)
+	}
 	fetch := ast.Fetch(items...)
 	return compileNode(fetch)
 }
@@ -1045,13 +874,4 @@ func appendFetchField(items []ast.FetchItem, fi FieldInfo, varName string) []ast
 		})
 	}
 	return append(items, ast.FetchAttr(fi.Tag.Name, "$"+varName, fi.Tag.Name))
-}
-
-func fieldByName(fields []FieldInfo, name string) (FieldInfo, bool) {
-	for _, f := range fields {
-		if f.Tag.Name == name {
-			return f, true
-		}
-	}
-	return FieldInfo{}, false
 }

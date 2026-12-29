@@ -147,18 +147,17 @@ Transaction types: `Read` (0), `Write` (1), `Schema` (2).
 
 ### Context Cancellation and Abandonment
 
-`QueryWithContext` (and `QueryWithContextAndOptions`, which also carries
-`*QueryOptions`/`*GivenRows`) returns `ctx.Err()` as soon as the context is
-cancelled, even while the FFI call is still running. The transaction is then
-**abandoned**: ownership of the native handle transfers to the in-flight call,
-which frees it in the background once the server returns. Subsequent
-`Commit`/`Rollback`/`Query*` calls return `ErrTransactionAbandoned`
-immediately, and `Close`/`CloseAsync` are instant no-ops — a deferred `Close`
-after a cancelled query never blocks behind a slow server. Bound the
-server-side work with `TransactionOptions.SetTimeout`; the abandoned call
-keeps consuming server resources until it finishes or times out. Don't
-`Close()` a `QueryOptions` passed to a cancelled call until pending closes
-drain (`WaitForPendingCloses`).
+The driver encodes input rows and copies `QueryOptions` before the native call.
+If you cancel during encoding, the driver waits for the encoder to return. The transaction stays usable.
+After the query returns, you can reuse the rows and call `opts.Close()`.
+
+If you cancel during a native call, `QueryWithContext` and `QueryWithContextAndOptions` return `ctx.Err()` and abandon the transaction.
+The driver frees the native handle after the server returns. It discards any concept handles from undelivered rows.
+Subsequent queries, commits, and rollbacks return `ErrTransactionAbandoned`.
+You can call `Close` or `CloseAsync` without a wait.
+Use `TransactionOptions.SetTimeout` to limit the work on the server.
+Wait for each query to return before you call `Commit`.
+If a query still has a result to deliver, `Commit` returns `ErrTransactionBusy`.
 
 Lifecycle guarantees: `CloseAsync(onDone)` invokes its callback exactly once
 in every path (queued, dropped, or already closed). Transactions that are

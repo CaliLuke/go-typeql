@@ -100,14 +100,14 @@ func TestAbandonRequiresInFlightCall(t *testing.T) {
 	}
 
 	// The normal close path still owns the handle.
-	job, err := tx.detachCloseJob(time.Now(), nil)
+	job, err := tx.detachCloseJob()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if job.ptr == nil {
 		t.Fatal("detachCloseJob should hand out the handle of a non-abandoned transaction")
 	}
-	if again, err := tx.detachCloseJob(time.Now(), nil); err != nil || again.ptr != nil {
+	if again, err := tx.detachCloseJob(); err != nil || again.ptr != nil {
 		t.Fatal("detachCloseJob must be idempotent")
 	}
 }
@@ -336,4 +336,77 @@ func BenchmarkDecodeMsgpackRows(b *testing.B) {
 			decodeBenchmarkSink = count
 		}
 	})
+}
+
+type cancelOnMarshalRows struct{ cancel context.CancelFunc }
+
+func (rows cancelOnMarshalRows) MarshalGivenRows() ([]byte, error) {
+	rows.cancel()
+	return []byte("{}"), nil
+}
+
+func TestCancellationDuringEncodingStartsNoBackgroundCall(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	tx := &Transaction{}
+	_, err := tx.QueryWithContextAndRows(ctx, "query", cancelOnMarshalRows{cancel})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("query error: %v", err)
+	}
+	tx.stateMu.Lock()
+	defer tx.stateMu.Unlock()
+	if tx.abandoned || tx.ctxCalls != 0 {
+		t.Fatalf("abandoned=%v active=%d", tx.abandoned, tx.ctxCalls)
+	}
+}
+
+func TestQueuedCallsRejectAbandonedTransaction(t *testing.T) {
+	tx := &Transaction{}
+	if !tx.beginContextCall() {
+		t.Fatal("cannot start the context call")
+	}
+	// Hold the native lock until cancellation. A nil pointer makes a missed
+	// abandonment check return ErrNotConnected without a native call.
+	tx.mu.Lock()
+	started := make(chan struct{})
+	results := make(chan error, 4)
+	for _, call := range []func() error{
+		tx.Commit, tx.Rollback,
+		func() error { _, err := tx.Query("query"); return err },
+		func() error {
+			return tx.QueryEachWithContext(context.Background(), "query", func(int, map[string]any) error { return nil })
+		},
+	} {
+		go func() {
+			started <- struct{}{}
+			results <- call()
+		}()
+	}
+	for range cap(results) {
+		<-started
+	}
+	tx.abandon()
+	tx.mu.Unlock()
+	for range cap(results) {
+		if err := <-results; !errors.Is(err, ErrTransactionAbandoned) {
+			t.Errorf("queued call returned %v", err)
+		}
+	}
+	tx.finishContextCall()
+}
+
+func TestCancellationBeforeResultDeliveryAbandonsWrite(t *testing.T) {
+	tx := &Transaction{}
+	ctx, cancel := context.WithCancel(t.Context())
+	if !tx.beginContextCall() {
+		t.Fatal("cannot start the context call")
+	}
+	cancel()
+	// The worker sees cancellation before the caller can run abandon.
+	if tx.deliverContextResult(ctx, make(chan int), 1) {
+		t.Fatal("delivered a cancelled result")
+	}
+	if err := tx.Commit(); !errors.Is(err, ErrTransactionAbandoned) || tx.ctxCalls != 0 {
+		t.Fatalf("commit after cancelled write: %v, active calls: %d", err, tx.ctxCalls)
+	}
 }

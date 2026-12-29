@@ -34,9 +34,7 @@ type Squad struct {
 // old values with the new elements instead of writing a stringified Go
 // slice (`"[a b]"`).
 func TestIntegration_UpdateMultiValuedAttribute(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[TaggedDoc]()
-	})
+	db := setupTestDBWith(t, gotype.Register[TaggedDoc])
 	ctx := context.Background()
 	mgr := gotype.MustNewManager[TaggedDoc](db)
 
@@ -68,10 +66,7 @@ func TestIntegration_UpdateMultiValuedAttribute(t *testing.T) {
 // every element as a player instead of silently dropping them all and
 // emitting invalid `links ()`.
 func TestIntegration_RelationInsertSliceRolePlayers(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-		_ = gotype.Register[Squad]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Person], gotype.Register[Squad])
 	ctx := context.Background()
 
 	// The generated schema declares the role with default cardinality; widen
@@ -116,9 +111,7 @@ func TestIntegration_RelationInsertSliceRolePlayers(t *testing.T) {
 // issue #47: an entity matched via several values of a multi-valued
 // attribute must be counted (and deleted) once, not once per matching value.
 func TestIntegration_CountDistinctMultiValued(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[TaggedDoc]()
-	})
+	db := setupTestDBWith(t, gotype.Register[TaggedDoc])
 	ctx := context.Background()
 	mgr := gotype.MustNewManager[TaggedDoc](db)
 

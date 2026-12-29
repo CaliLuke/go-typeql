@@ -21,9 +21,7 @@ type StringEntity struct {
 }
 
 func setupStringDB(t *testing.T) *gotype.Database {
-	return setupTestDBWith(t, func() {
-		_ = gotype.Register[StringEntity]()
-	})
+	return setupTestDBWith(t, gotype.Register[StringEntity])
 }
 
 func TestIntegration_String_InsertFetchUpdateDelete(t *testing.T) {

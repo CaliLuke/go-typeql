@@ -84,18 +84,18 @@ type CampaignUsesIndicator struct {
 // ---------------------------------------------------------------------------
 
 func setupCyberDB(t *testing.T) *gotype.Database {
-	return setupTestDBWith(t, func() {
-		_ = gotype.Register[ThreatActor]()
-		_ = gotype.Register[Malware]()
-		_ = gotype.Register[Vulnerability]()
-		_ = gotype.Register[Indicator]()
-		_ = gotype.Register[Campaign]()
-		_ = gotype.Register[UsesMalware]()
-		_ = gotype.Register[Exploits]()
-		_ = gotype.Register[IndicatesActor]()
-		_ = gotype.Register[AttributedTo]()
-		_ = gotype.Register[CampaignUsesIndicator]()
-	})
+	return setupTestDBWith(t,
+		gotype.Register[ThreatActor],
+		gotype.Register[Malware],
+		gotype.Register[Vulnerability],
+		gotype.Register[Indicator],
+		gotype.Register[Campaign],
+		gotype.Register[UsesMalware],
+		gotype.Register[Exploits],
+		gotype.Register[IndicatesActor],
+		gotype.Register[AttributedTo],
+		gotype.Register[CampaignUsesIndicator],
+	)
 }
 
 type cyberFixture struct {

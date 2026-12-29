@@ -96,84 +96,49 @@ func TestPutMany_BatchFallsBackForDuplicateAndOptional(t *testing.T) {
 	}
 }
 
-func TestPutMany_BatchUnsupportedModelShapesUseLegacyPath(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		try  func(*batchTestTx) bool
-	}{
-		{"slice", func(tx *batchTestTx) bool {
-			ClearRegistry()
-			MustRegister[testTagged]()
-			mgr := MustNewManager[testTagged](NewDatabase(&batchTestConn{tx: tx}, "test_db"))
-			used, _ := mgr.putManyBatched(context.Background(), tx, []*testTagged{{}, {}}, make([]string, 2))
-			return used
-		}},
-		{"decimal", func(tx *batchTestTx) bool {
-			ClearRegistry()
-			MustRegister[decimalProduct]()
-			mgr := MustNewManager[decimalProduct](NewDatabase(&batchTestConn{tx: tx}, "test_db"))
-			used, _ := mgr.putManyBatched(context.Background(), tx, []*decimalProduct{{}, {}}, make([]string, 2))
-			return used
-		}},
-		{"relation", func(tx *batchTestTx) bool {
-			ClearRegistry()
-			MustRegister[testEmployment]()
-			mgr := MustNewManager[testEmployment](NewDatabase(&batchTestConn{tx: tx}, "test_db"))
-			used, _ := mgr.putManyBatched(context.Background(), tx, []*testEmployment{{}, {}}, make([]string, 2))
-			return used
-		}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			tx := &batchTestTx{}
-			if tc.try(tx) {
-				t.Fatal("unsupported model used typed batch")
+func TestBatchFallbackForUnsupportedModels(t *testing.T) {
+	registerTestTypes(t)
+	MustRegister[testTagged]()
+	MustRegister[decimalProduct]()
+	person := &testPerson{Name: "Alice"}
+	person.SetIID("0x123")
+	t.Run("slice", func(t *testing.T) {
+		assertBatchFallback(t, []*testTagged{{Label: "A", Tags: []string{"first"}}, {Label: "B", Tags: []string{"second"}}}, true)
+	})
+	t.Run("decimal", func(t *testing.T) {
+		assertBatchFallback(t, []*decimalProduct{{SKU: "A", Price: 1, Exact: "1.0"}, {SKU: "B", Price: 2, Exact: "2.0"}}, true)
+	})
+	t.Run("keyless relation", func(t *testing.T) {
+		assertBatchFallback(t, []*testEmployment{{Employee: person}, {Employee: person}}, false)
+	})
+}
+
+func assertBatchFallback[T any](t *testing.T, rows []*T, keyed bool) {
+	t.Helper()
+	for _, op := range []string{"put", "insert"} {
+		t.Run(op, func(t *testing.T) {
+			tx := &batchTestTx{mockTx: mockTx{responses: [][]map[string]any{{{"_iid": "0x01"}}, {{"_iid": "0x02"}}}}}
+			mgr := MustNewManager[T](NewDatabase(&batchTestConn{tx: tx}, "test_db"))
+			write := mgr.PutMany
+			if op == "insert" {
+				write = mgr.InsertMany
+			}
+			for _, row := range rows {
+				setIIDOnInfo(row, mgr.info, "")
+			}
+			if err := write(t.Context(), rows); err != nil {
+				t.Fatal(err)
+			}
+			if len(tx.rows) != 0 || len(tx.queries) != len(rows) || !tx.committed {
+				t.Fatalf("batches=%d queries=%d committed=%v", len(tx.rows), len(tx.queries), tx.committed)
+			}
+			want := "0x02"
+			if op == "put" && !keyed {
+				want = ""
+			}
+			if got := getIIDOfInfo(rows[1], mgr.info); got != want {
+				t.Fatalf("IID=%q, want %q", got, want)
 			}
 		})
 	}
-}
-
-func TestPutMany_FallbackExecutesSliceDecimalAndRelation(t *testing.T) {
-	newTx := func() *batchTestTx {
-		return &batchTestTx{mockTx: mockTx{responses: [][]map[string]any{{{"_iid": "0x01"}}, {{"_iid": "0x02"}}}}}
-	}
-	t.Run("slice", func(t *testing.T) {
-		ClearRegistry()
-		MustRegister[testTagged]()
-		tx := newTx()
-		mgr := MustNewManager[testTagged](NewDatabase(&batchTestConn{tx: tx}, "test_db"))
-		rows := []*testTagged{{Label: "A", Tags: []string{"first"}}, {Label: "B", Tags: []string{"second"}}}
-		if err := mgr.PutMany(context.Background(), rows); err != nil {
-			t.Fatal(err)
-		}
-		if len(tx.rows) != 0 || len(tx.queries) != 2 || rows[1].GetIID() != "0x02" {
-			t.Fatal("slice did not follow the per-instance path")
-		}
-	})
-	t.Run("decimal", func(t *testing.T) {
-		ClearRegistry()
-		MustRegister[decimalProduct]()
-		tx := newTx()
-		mgr := MustNewManager[decimalProduct](NewDatabase(&batchTestConn{tx: tx}, "test_db"))
-		rows := []*decimalProduct{{SKU: "A", Price: 1, Exact: "1.0"}, {SKU: "B", Price: 2, Exact: "2.0"}}
-		if err := mgr.PutMany(context.Background(), rows); err != nil {
-			t.Fatal(err)
-		}
-		if len(tx.rows) != 0 || len(tx.queries) != 2 || rows[1].GetIID() != "0x02" {
-			t.Fatal("decimal did not follow the per-instance path")
-		}
-	})
-	t.Run("relation", func(t *testing.T) {
-		registerTestTypes(t)
-		tx := newTx()
-		mgr := MustNewManager[testEmployment](NewDatabase(&batchTestConn{tx: tx}, "test_db"))
-		p := &testPerson{Name: "Alice"}
-		p.SetIID("0x123")
-		rows := []*testEmployment{{Employee: p}, {Employee: p}}
-		if err := mgr.PutMany(context.Background(), rows); err != nil {
-			t.Fatal(err)
-		}
-		if len(tx.rows) != 0 || len(tx.queries) != 2 || rows[0].GetIID() != "" {
-			t.Fatal("keyless relation did not follow the per-instance path")
-		}
-	})
 }

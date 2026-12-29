@@ -13,14 +13,15 @@ FIX="${1:-}"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
-UNIT_PKGS=(./ast/... ./given/... ./gotype/... ./tqlgen/... ./cmd/... ./internal/...)
-PKG_DIRS=$(go list -f '{{.Dir}}' "${UNIT_PKGS[@]}" | tr '\n' ' ')
+PKG_DIRS=(ast given gotype tqlgen cmd internal)
+UNIT_PKGS=()
+for dir in "${PKG_DIRS[@]}"; do UNIT_PKGS+=("./$dir/..."); done
 STATICCHECK_BIN="${STATICCHECK_BIN:-$HOME/go/bin/staticcheck}"
 
 # TypeQL syntax gate: the test suites validate generated TypeQL with the
 # official typeql-check CLI (typedb/typedb-tools) when it is installed.
 # When present, make the assertions mandatory so they can't silently skip.
-TYPEQL_CHECK_BIN="$(command -v typeql-check 2>/dev/null || true)"
+TYPEQL_CHECK_BIN="${TYPEQL_CHECK:-$(command -v typeql-check 2>/dev/null || true)}"
 if [ -z "$TYPEQL_CHECK_BIN" ] && [ -x "$HOME/go/bin/typeql-check" ]; then
   TYPEQL_CHECK_BIN="$HOME/go/bin/typeql-check"
 fi
@@ -44,34 +45,25 @@ echo "════════════════════════�
 echo "  Go Quality Gates (unit scope)"
 echo "══════════════════════════════════════"
 
-# Formatting first — fixable, no reason to fail later gates on it.
+# A tool can report a parse error on stderr and still exit with status zero.
+expect_silence() {
+  local output
+  if ! output=$("$@" 2>&1) || [ -n "$output" ]; then
+    printf '%s\n' "$output"
+    return 1
+  fi
+}
+
 if [ "$FIX" = "--fix" ]; then
-  run_gate "goimports (write)" bash -c "goimports -w $PKG_DIRS"
+  run_gate "goimports (write)" goimports -w "${PKG_DIRS[@]}"
 else
-  run_gate "goimports (check)" bash -c "
-    out=\$(goimports -l $PKG_DIRS)
-    if [ -n \"\$out\" ]; then
-      echo \"drifted files (run: ./check.sh --fix):\"
-      echo \"\$out\"
-      exit 1
-    fi
-  "
+  run_gate "goimports (check)" expect_silence goimports -l "${PKG_DIRS[@]}"
 fi
 
 run_gate "go build" go build "${UNIT_PKGS[@]}"
 run_gate "go vet" go vet "${UNIT_PKGS[@]}"
 
-run_gate "go mod tidy (drift)" bash -c '
-  cp go.mod go.mod.bak; cp go.sum go.sum.bak
-  go mod tidy
-  d1=$(diff -u go.mod.bak go.mod || true)
-  d2=$(diff -u go.sum.bak go.sum || true)
-  mv go.mod.bak go.mod; mv go.sum.bak go.sum
-  if [ -n "$d1" ] || [ -n "$d2" ]; then
-    echo "go.mod/go.sum drifted — run: go mod tidy"
-    echo "$d1"; echo "$d2"; exit 1
-  fi
-'
+run_gate "go mod tidy (drift)" go mod tidy -diff
 
 if [ "$FIX" = "--fix" ]; then
   run_gate "golangci-lint" golangci-lint run --fix
@@ -85,7 +77,7 @@ run_gate "staticcheck" "$STATICCHECK_BIN" "${UNIT_PKGS[@]}"
 # cgo,typedb,integration, so the gates above never see them. Lint them (tests
 # included) when the Rust FFI library is built.
 TAGS="cgo,typedb,integration"
-TAGGED_PKGS=(./driver/... ./gotype/...)
+TAGGED_PKGS=(./ast/... ./driver/... ./gotype/...)
 if [ -f driver/rust/target/release/libtypedb_go_ffi.a ]; then
   run_gate "go vet ($TAGS)" go vet -tags "$TAGS" "${TAGGED_PKGS[@]}"
   run_gate "golangci-lint ($TAGS)" golangci-lint run --build-tags "$TAGS" "${TAGGED_PKGS[@]}"
@@ -97,35 +89,22 @@ fi
 
 run_gate "go test (-race)" go test -race "${UNIT_PKGS[@]}" -timeout 180s
 
-# Non-test Go sources for the gocyclo / dupl blocking gates — production code
-# only. Test files routinely have high parallel-symmetry (deliberate) and
-# long table-driven functions; gating them fights readability.
-NON_TEST_GO=$(find ast given gotype tqlgen cmd internal -name '*.go' -not -name '*_test.go' 2>/dev/null | tr '\n' ' ')
+# Limit the blocking complexity and duplication checks to production code.
+NON_TEST_GO=()
+while IFS= read -r -d '' file; do
+  NON_TEST_GO+=("$file")
+done < <(find "${PKG_DIRS[@]}" -name '*.go' ! -name '*_test.go' -print0)
 
-run_gate "gocyclo (>20, non-test)" bash -c "
-  out=\$(gocyclo -over 20 $NON_TEST_GO 2>/dev/null)
-  if [ -n \"\$out\" ]; then
-    echo \"\$out\"
-    exit 1
-  fi
-"
-
-run_gate "dupl (>=75 tokens, non-test)" bash -c "
-  out=\$(dupl -threshold 75 $NON_TEST_GO 2>/dev/null)
-  groups=\$(echo \"\$out\" | grep -c '^found')
-  if [ \"\$groups\" -gt 0 ]; then
-    echo \"\$out\"
-    exit 1
-  fi
-"
+run_gate "gocyclo (>20, non-test)" expect_silence gocyclo -over 20 "${NON_TEST_GO[@]}"
+run_gate "dupl (>=75 tokens, non-test)" expect_silence dupl -plumbing -threshold 75 "${NON_TEST_GO[@]}"
 
 # Tracked metrics — include tests, not blocking.
 set +e
 echo ""
 echo "── reports (non-blocking) ─────────────"
-dgroups=$(dupl -threshold 50 $PKG_DIRS 2>/dev/null | grep -c '^found')
+dgroups=$(dupl -threshold 50 "${PKG_DIRS[@]}" | grep -c '^found')
 echo "  dupl @50 (all):     $dgroups clone groups"
-cyc=$(gocyclo -over 15 $PKG_DIRS 2>/dev/null | wc -l | tr -d ' ')
+cyc=$(gocyclo -over 15 "${PKG_DIRS[@]}" | wc -l | tr -d ' ')
 echo "  gocyclo >15 (all):  $cyc functions"
 set -e
 

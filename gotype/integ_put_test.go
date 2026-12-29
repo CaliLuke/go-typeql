@@ -133,7 +133,7 @@ func TestIntegration_PutMany_DuplicateKey(t *testing.T) {
 }
 
 func TestIntegration_PutMany_BatchedMixedExistingAndNew(t *testing.T) {
-	db := setupTestDBWith(t, func() { gotype.MustRegister[Company]() })
+	db := setupTestDBWith(t, gotype.Register[Company])
 	ctx := context.Background()
 	mgr := gotype.MustNewManager[Company](db)
 	existing := &Company{Name: "Existing", Industry: "Before"}
@@ -160,7 +160,7 @@ func TestIntegration_PutMany_BatchedMixedExistingAndNew(t *testing.T) {
 }
 
 func TestIntegration_PutMany_ChangedNonKeyMatchesSinglePutError(t *testing.T) {
-	db := setupTestDBWith(t, func() { gotype.MustRegister[Company]() })
+	db := setupTestDBWith(t, gotype.Register[Company])
 	ctx := context.Background()
 	mgr := gotype.MustNewManager[Company](db)
 	if err := mgr.Insert(ctx, &Company{Name: "Existing", Industry: "Before"}); err != nil {
@@ -198,11 +198,7 @@ func TestIntegration_PutMany_BatchedPresentOptional(t *testing.T) {
 }
 
 func TestIntegration_Put_KeyedRelation(t *testing.T) {
-	db := setupTestDBWith(t, func() {
-		gotype.MustRegister[Person]()
-		gotype.MustRegister[Company]()
-		gotype.MustRegister[PutKeyedEmployment]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Person], gotype.Register[Company], gotype.Register[PutKeyedEmployment])
 	ctx := context.Background()
 	personMgr := gotype.MustNewManager[Person](db)
 	companyMgr := gotype.MustNewManager[Company](db)
@@ -232,4 +228,29 @@ func TestIntegration_PutMany_Empty(t *testing.T) {
 		t.Fatalf("PutMany empty should succeed: %v", err)
 	}
 	assertCount(t, ctx, mgr, 0)
+}
+
+func TestIntegration_BatchWritesRollBackWithOwner(t *testing.T) {
+	db := setupTestDBDefault(t)
+	scope, err := db.Begin(gotype.WriteTransaction)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer scope.Close()
+	mgr := scope.MustManager[Company]()
+	for i, write := range []func(context.Context, []*Company) error{mgr.InsertMany, mgr.PutMany} {
+		rows := []*Company{{Name: fmt.Sprintf("A%d", i), Industry: "tools"}, {Name: fmt.Sprintf("B%d", i), Industry: "tools"}}
+		if err := write(t.Context(), rows); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n, err := mgr.Query().Count(t.Context()); err != nil || n != 4 {
+		t.Fatalf("before rollback count=%d err=%v", n, err)
+	}
+	if err := scope.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := db.MustManager[Company]().Query().Count(t.Context()); err != nil || n != 0 {
+		t.Fatalf("after rollback count=%d err=%v", n, err)
+	}
 }

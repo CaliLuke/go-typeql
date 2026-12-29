@@ -130,3 +130,16 @@ func TestQueryOptionsSetConceptHandles(t *testing.T) {
 		t.Fatal("expected concept handles disabled again")
 	}
 }
+
+func TestQueryOptionsSnapshotSurvivesClose(t *testing.T) {
+	opts := NewQueryOptions().SetPrefetchSize(7).SetIncludeInstanceTypes(false).SetConceptHandles(true)
+	snapshot := *opts
+	opts.SetPrefetchSize(12).SetIncludeInstanceTypes(true).SetConceptHandles(false)
+	opts.Close()
+	if *snapshot.prefetchSize != 7 || *snapshot.includeInstanceTypes || !snapshot.conceptHandles {
+		t.Fatalf("options changed after the caller closed them: %+v", snapshot)
+	}
+	if *opts != (QueryOptions{}) {
+		t.Fatalf("Close left options set: %+v", opts)
+	}
+}

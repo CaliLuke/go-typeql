@@ -73,17 +73,17 @@ type Accesses struct {
 // ---------------------------------------------------------------------------
 
 func setupIAMDB(t *testing.T) *gotype.Database {
-	return setupTestDBWith(t, func() {
-		_ = gotype.Register[IAMUser]()
-		_ = gotype.Register[IAMGroup]()
-		_ = gotype.Register[IAMRole]()
-		_ = gotype.Register[IAMPermission]()
-		_ = gotype.Register[IAMResource]()
-		_ = gotype.Register[MemberOf]()
-		_ = gotype.Register[HasRole]()
-		_ = gotype.Register[Grants]()
-		_ = gotype.Register[Accesses]()
-	})
+	return setupTestDBWith(t,
+		gotype.Register[IAMUser],
+		gotype.Register[IAMGroup],
+		gotype.Register[IAMRole],
+		gotype.Register[IAMPermission],
+		gotype.Register[IAMResource],
+		gotype.Register[MemberOf],
+		gotype.Register[HasRole],
+		gotype.Register[Grants],
+		gotype.Register[Accesses],
+	)
 }
 
 type iamFixture struct {

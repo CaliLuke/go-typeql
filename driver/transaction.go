@@ -426,6 +426,21 @@ func closeNative(job transactionCloseJob, inline bool) error {
 	return err
 }
 
+// If the worker cannot accept the handle, drop it on the caller's thread.
+func (w *transactionCloseWorker) schedule(job transactionCloseJob) {
+	if job.ptr != nil {
+		if w.enqueue(job) {
+			return
+		}
+		C.typedb_transaction_drop(job.ptr)
+		job.cleanup.finish(job, false, nil, 0, true)
+		job.releaseSlot()
+	}
+	if job.onDone != nil {
+		job.onDone(nil)
+	}
+}
+
 func logTransactionClose(job transactionCloseJob, err error) {
 	logFFIDurationLazy("tx.close", job.start, func() []any {
 		fields := []any{"tx_id", job.id, "db", job.dbName, "tx_type", int(job.txType)}
@@ -477,17 +492,12 @@ func (t *Transaction) markClosedLocked(reason string) {
 // (through the async close worker when possible) so that the server-side
 // transaction is not left open until the server times it out.
 func (t *Transaction) finalize() {
-	job, err := t.detachCloseJob(time.Now(), nil)
+	job, err := t.detachCloseJob()
 	if err != nil || job.ptr == nil {
 		return
 	}
 	slog.Warn("typedb_go.tx.finalizer.leak", "tx_id", t.id, "db", t.dbName, "tx_type", int(t.txType))
-	if t.closer.enqueue(job) {
-		return
-	}
-	C.typedb_transaction_drop(job.ptr)
-	job.cleanup.finish(job, false, nil, 0, true)
-	job.releaseSlot()
+	t.closer.schedule(job)
 }
 
 // abandon marks the transaction abandoned after a context cancellation while
@@ -535,33 +545,33 @@ func (t *Transaction) finishContextCall() {
 	}
 
 	t.mu.Lock()
-	// A background stream can be inside a callback with mu released. An
-	// abandoned nested call must leave cleanup to that stream's owner.
+	// A nested call can finish while a stream callback owns the handle.
 	if t.streaming {
 		t.mu.Unlock()
 		return
 	}
-	job := transactionCloseJob{id: t.id, dbName: t.dbName, txType: t.txType, start: time.Now(), release: t.releaseSlot}
-	if t.ptr != nil {
-		job.ptr = t.claimNativeHandle()
-		t.ptr = nil
-		t.markClosedLocked("abandoned")
-	}
+	job := t.detachCloseJobLocked(time.Now(), "abandoned")
 	t.mu.Unlock()
+	if job.ptr != nil {
+		logFFIDebugLazy("tx.abandoned.close", func() []any { return []any{"tx_id", t.id, "db", t.dbName, "tx_type", int(t.txType)} })
+		t.closer.schedule(job)
+	}
+}
 
-	if job.ptr == nil {
-		return
+// deliverContextResult keeps the call registered until the receiver accepts
+// it. On cancellation either side can observe ctx.Done first. Mark the
+// transaction abandoned before the worker unregisters a discarded result.
+func (t *Transaction) deliverContextResult[R any](ctx context.Context, ch chan<- R, result R) bool {
+	if ctx.Err() == nil {
+		select {
+		case ch <- result:
+			return true
+		case <-ctx.Done():
+		}
 	}
-	logFFIDebugLazy("tx.abandoned.close", func() []any { return []any{"tx_id", t.id, "db", t.dbName, "tx_type", int(t.txType)} })
-	if t.closer != nil {
-		t.closer.cleanup.begin(&job)
-	}
-	if t.closer.enqueue(job) {
-		return
-	}
-	C.typedb_transaction_drop(job.ptr)
-	job.cleanup.finish(job, false, nil, 0, true)
-	job.releaseSlot()
+	t.abandon()
+	t.finishContextCall()
+	return false
 }
 
 type queryMetadata struct {
@@ -597,6 +607,33 @@ func (t *Transaction) logQueryDuration(start time.Time, meta *queryMetadata, row
 	})
 }
 
+// lockActive returns with mu held on success. A call can wait behind a
+// cancelled query. Check abandonment again before it can use the handle.
+func (t *Transaction) lockActive(committing bool) error {
+	if t.isAbandoned() {
+		return ErrTransactionAbandoned
+	}
+	t.mu.Lock()
+	// Observe both fields together. A cancelled worker marks abandonment
+	// before it releases its last call and waits for mu to detach the handle.
+	t.stateMu.Lock()
+	abandoned, pending := t.abandoned, t.ctxCalls != 0
+	t.stateMu.Unlock()
+	switch {
+	case abandoned:
+		t.mu.Unlock()
+		return ErrTransactionAbandoned
+	case t.streaming || (committing && pending):
+		t.mu.Unlock()
+		return ErrTransactionBusy
+	case t.ptr == nil:
+		t.mu.Unlock()
+		return ErrNotConnected
+	default:
+		return nil
+	}
+}
+
 // IsOpen returns true if the transaction is active and has not been committed,
 // rolled back, closed, or abandoned by a cancelled QueryWithContext call.
 func (t *Transaction) IsOpen() bool {
@@ -605,7 +642,7 @@ func (t *Transaction) IsOpen() bool {
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.ptr == nil || t.streamCloseRequested {
+	if t.ptr == nil || t.streamCloseRequested || t.isAbandoned() {
 		return false
 	}
 	return bool(C.typedb_transaction_is_open(t.ptr))
@@ -619,88 +656,44 @@ func (t *Transaction) Query(query string) ([]map[string]any, error) {
 
 // QueryWithOptions executes a TypeQL query with specific QueryOptions.
 func (t *Transaction) QueryWithOptions(query string, opts *QueryOptions) ([]map[string]any, error) {
-	return t.query(query, opts, nil)
+	return t.QueryWithOptionsAndRows(query, opts, nil)
 }
 
 // QueryWithRows executes a TypeQL query with typed input rows for a given stage.
 func (t *Transaction) QueryWithRows(query string, rows given.Rows) ([]map[string]any, error) {
-	return t.query(query, nil, rows)
+	return t.QueryWithOptionsAndRows(query, nil, rows)
 }
 
 // QueryWithOptionsAndRows executes a TypeQL query with query options and typed
 // input rows for a given stage.
 func (t *Transaction) QueryWithOptionsAndRows(query string, opts *QueryOptions, rows given.Rows) ([]map[string]any, error) {
-	return t.query(query, opts, rows)
+	return t.queryWithInputs(context.Background(), &queryMetadata{query: query}, opts, rows)
 }
 
-func (t *Transaction) query(query string, opts *QueryOptions, rows given.Rows, logExtra ...any) ([]map[string]any, error) {
-	return t.queryWithMeta(&queryMetadata{query: query}, opts, rows, logExtra...)
-}
-
-func (t *Transaction) queryWithMeta(meta *queryMetadata, opts *QueryOptions, rows given.Rows, logExtra ...any) ([]map[string]any, error) {
-	var results []map[string]any
-	err := t.queryDecoded(meta, opts, rows, func(buf *C.uchar, outLen C.size_t) (int, error) {
-		var decodeErr error
-		results, decodeErr = decodeMsgpack(buf, outLen)
-		return len(results), decodeErr
-	}, logExtra...)
-	return results, err
-}
-
-type queryDecoder func(buf *C.uchar, outLen C.size_t) (int, error)
-
-const queryStreamChunkRows = 256
-
-func (t *Transaction) queryDecoded(
-	meta *queryMetadata,
-	opts *QueryOptions,
-	rows given.Rows,
-	decode queryDecoder,
-	logExtra ...any,
-) (err error) {
-	query := meta.query
-	start := time.Now()
+func (t *Transaction) queryWithMeta(meta *queryMetadata, opts *QueryOptions, rowsJSON string, pending *unsafe.Pointer, logExtra ...any) (results []map[string]any, err error) {
 	ctx, span := t.startQuerySpan(meta, "typedb.tx.query")
 	defer func() { span.End(err) }()
-	if nilGivenRows(rows) {
-		rows = nil
-	}
-	logFields := func() []any { return append([]any{"with_options", opts != nil, "with_rows", rows != nil}, logExtra...) }
-
-	if t.isAbandoned() {
-		t.logQueryDuration(start, meta, 0, 0, ErrTransactionAbandoned, logFields)
-		return ErrTransactionAbandoned
+	query := meta.query
+	start := time.Now()
+	logFields := func() []any {
+		return append([]any{"with_options", opts != nil, "with_rows", rowsJSON != ""}, logExtra...)
 	}
 
-	var rowsJSON []byte
-	if rows != nil {
-		rowsJSON, err = rows.MarshalGivenRows()
-		if err != nil {
-			err = withQuery(err, query)
-			t.logQueryDuration(start, meta, 0, 0, err, logFields)
-			return err
-		}
+	if err := t.lockActive(false); err != nil {
+		t.logQueryDuration(start, meta, 0, 0, err, logFields)
+		return nil, err
 	}
-
-	t.mu.Lock()
 	defer t.mu.Unlock()
-
-	if t.streaming {
-		return ErrTransactionBusy
-	}
-	if t.ptr == nil {
-		t.logQueryDuration(start, meta, 0, 0, ErrNotConnected, logFields)
-		return ErrNotConnected
-	}
 
 	cQuery := C.CString(query)
 	defer C.free(unsafe.Pointer(cQuery))
 
-	var cOpts unsafe.Pointer
-	registerConcepts := false
-	if opts != nil {
-		cOpts = opts.ptr
-		registerConcepts = opts.conceptHandles
+	cOpts := opts.native()
+	if cOpts != nil {
+		defer C.typedb_query_options_drop(cOpts)
+	}
+	if opts == nil || !opts.conceptHandles {
+		pending = nil
 	}
 
 	incActiveTxQueryLazy(func() []any { return t.queryLogFields(meta, "reason", "start") })
@@ -708,59 +701,37 @@ func (t *Transaction) queryDecoded(
 
 	var outLen C.size_t
 	var queryErr *C.char
-	var buf *C.uchar
-	_, ffiSpan := perftrace.Start(ctx, "typedb.ffi.query")
-	if rows != nil {
-		cRows := C.CString(string(rowsJSON))
+	var cRows *C.char
+	if rowsJSON != "" {
+		cRows = C.CString(rowsJSON)
 		defer C.free(unsafe.Pointer(cRows))
-		buf = C.typedb_transaction_query_with_rows(t.ptr, cQuery, cOpts, cRows, C.bool(registerConcepts), &outLen, &queryErr)
-	} else {
-		buf = C.typedb_transaction_query(t.ptr, cQuery, cOpts, C.bool(registerConcepts), &outLen, &queryErr)
 	}
+	_, ffiSpan := perftrace.Start(ctx, "typedb.ffi.query")
+	buf := C.typedb_query_staged(t.ptr, cQuery, cOpts, cRows, pending, &outLen, &queryErr)
 	if ffiSpan.Recording() {
 		ffiSpan.SetAttrs(perftrace.Int("typedb.result.bytes", int(outLen)))
 	}
 	ffiSpan.End(nil)
 	if buf == nil {
-		if err := withQuery(getError(queryErr), query); err != nil {
-			t.logQueryDuration(start, meta, 0, 0, err, logFields)
-			return err
-		}
-		t.logQueryDuration(start, meta, 0, 0, nil, logFields)
-		return nil
+		err := withQuery(getError(queryErr), query)
+		t.logQueryDuration(start, meta, 0, 0, err, logFields)
+		return nil, err
 	}
-	defer C.typedb_free_bytes((*C.uchar)(unsafe.Pointer(buf)), outLen)
+	defer C.typedb_free_bytes(buf, outLen)
 	_, decodeSpan := perftrace.Start(ctx, "typedb.decode")
-	rowCount, err := decode(buf, outLen)
+	results, err = decodeMsgpack(buf, outLen)
+	rowCount := len(results)
 	if decodeSpan.Recording() {
 		decodeSpan.SetAttrs(perftrace.Int("typedb.result.rows", rowCount), perftrace.Int("typedb.result.bytes", int(outLen)))
 		span.SetAttrs(perftrace.Int("typedb.result.rows", rowCount), perftrace.Int("typedb.result.bytes", int(outLen)))
 	}
 	decodeSpan.End(err)
 	err = withQuery(err, query)
-	if err != nil {
-		t.logQueryDuration(start, meta, 0, int(outLen), err, logFields)
-		return err
-	}
-	t.logQueryDuration(start, meta, rowCount, int(outLen), nil, logFields)
-	return nil
+	t.logQueryDuration(start, meta, rowCount, int(outLen), err, logFields)
+	return results, err
 }
 
-func (t *Transaction) queryEach(
-	query string,
-	fn func(rowCount int, row map[string]any) error,
-	logExtra ...any,
-) error {
-	return t.queryEachWithMeta(&queryMetadata{query: query}, fn, logExtra...)
-}
-
-func (t *Transaction) queryEachWithMeta(
-	meta *queryMetadata,
-	fn func(rowCount int, row map[string]any) error,
-	logExtra ...any,
-) error {
-	return t.queryEachConfigured(meta, nil, queryStreamChunkRows, nil, fn, logExtra...)
-}
+const queryStreamChunkRows = 256
 
 // queryEachConfigured keeps the public streaming defaults unchanged while
 // allowing in-package benchmarks to vary the FFI row limit and server prefetch
@@ -782,20 +753,9 @@ func (t *Transaction) queryEachConfigured(
 	defer func() { span.End(err) }()
 	logFields := func() []any { return append([]any{"row_consumer", true}, logExtra...) }
 
-	if t.isAbandoned() {
-		t.logQueryDuration(start, meta, 0, 0, ErrTransactionAbandoned, logFields)
-		return ErrTransactionAbandoned
-	}
-
-	t.mu.Lock()
-	if t.streaming {
-		t.mu.Unlock()
-		return ErrTransactionBusy
-	}
-	if t.ptr == nil {
-		t.mu.Unlock()
-		t.logQueryDuration(start, meta, 0, 0, ErrNotConnected, logFields)
-		return ErrNotConnected
+	if err := t.lockActive(false); err != nil {
+		t.logQueryDuration(start, meta, 0, 0, err, logFields)
+		return err
 	}
 	t.streaming = true
 	defer t.finishStream()
@@ -807,9 +767,9 @@ func (t *Transaction) queryEachConfigured(
 	defer decActiveTxQueryLazy(func() []any { return t.queryLogFields(meta, "reason", "finish") })
 
 	var queryErr *C.char
-	var cOpts unsafe.Pointer
-	if opts != nil {
-		cOpts = opts.ptr
+	cOpts := opts.native()
+	if cOpts != nil {
+		defer C.typedb_query_options_drop(cOpts)
 	}
 	_, openSpan := perftrace.Start(ctx, "typedb.ffi.stream_open")
 	stream := C.typedb_transaction_query_stream_open(t.ptr, cQuery, cOpts, false, &queryErr)
@@ -850,17 +810,11 @@ func (t *Transaction) queryEachConfigured(
 		}
 
 		if buf != nil {
-			if onChunk != nil {
-				onChunk(int(chunkRows), int(outLen))
-			}
 			// The span includes the row callbacks, for example hydration.
 			_, decodeSpan := perftrace.Start(ctx, "typedb.decode_consume")
-			decodedRows, err := func() (int, error) {
-				defer C.typedb_free_bytes(buf, outLen)
-				return decodeMsgpackEach(buf, outLen, func(count int, row map[string]any) error {
-					return t.consumeStreamRow(fn, count, row)
-				})
-			}()
+			decodedRows, err := decodeMsgpackEach(buf, outLen, int(chunkRows), onChunk, func(count int, row map[string]any) error {
+				return t.consumeStreamRow(fn, count, row)
+			})
 			if decodeSpan.Recording() {
 				decodeSpan.SetAttrs(perftrace.Int("typedb.result.rows", decodedRows))
 			}
@@ -924,7 +878,7 @@ func (t *Transaction) finishStream() {
 			callback(err)
 		}
 	}
-	job := t.detachCloseJobLocked(time.Now(), onDone)
+	job := t.detachCloseJobLocked(time.Now(), "close")
 	t.mu.Unlock()
 	t.closeAsyncJob(job, onDone)
 }
@@ -954,32 +908,39 @@ func (t *Transaction) QueryEachWithContext(
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	var callbackMu sync.Mutex
-	consume := func(rowCount int, row map[string]any) error {
-		callbackMu.Lock()
-		defer callbackMu.Unlock()
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		return fn(rowCount, row)
-	}
-	run := func(logExtra ...any) error {
-		return t.queryEachWithMeta(meta, consume, logExtra...)
-	}
 	if ctx.Done() == nil {
-		return run()
+		return t.queryEachConfigured(meta, nil, queryStreamChunkRows, nil, fn)
 	}
 	if !t.beginContextCall() {
 		return ErrTransactionAbandoned
 	}
 
-	ch := make(chan error, 1)
+	// Keep callback panics recoverable by the caller. Record a panic before
+	// releasing callbackMu so that cancellation cannot hide it.
+	var callbackMu sync.Mutex
+	var callbackPanic any
+	consume := func(rowCount int, row map[string]any) (err error) {
+		callbackMu.Lock()
+		defer callbackMu.Unlock()
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		defer func() {
+			if value := recover(); value != nil {
+				callbackPanic = value
+				err = fmt.Errorf("driver: row callback panicked")
+			}
+		}()
+		return fn(rowCount, row)
+	}
+
+	ch := make(chan error)
 	go func() {
-		err := run("with_context", true, "row_consumer", true)
-		t.finishContextCall()
-		ch <- err
+		err := t.queryEachConfigured(meta, nil, queryStreamChunkRows, nil, consume, "with_context", true)
+		t.deliverContextResult(ctx, ch, err)
 	}()
 
+	var err error
 	select {
 	case <-ctx.Done():
 		t.abandon()
@@ -987,13 +948,17 @@ func (t *Transaction) QueryEachWithContext(
 		// context before they call user code.
 		callbackMu.Lock()
 		callbackMu.Unlock()
+		err = ctx.Err()
 		logFFIDebugLazy("tx.query_each_with_context.cancelled", func() []any {
-			return t.queryLogFields(meta, "error", ctx.Err().Error())
+			return t.queryLogFields(meta, "error", err.Error())
 		})
-		return ctx.Err()
-	case err := <-ch:
-		return err
+	case err = <-ch:
+		t.finishContextCall()
 	}
+	if callbackPanic != nil {
+		panic(callbackPanic)
+	}
+	return err
 }
 
 // QueryWithContext executes a TypeQL query with context cancellation support
@@ -1017,7 +982,7 @@ func (t *Transaction) QueryWithContextAndRows(ctx context.Context, query string,
 // driver handle:
 //   - The transaction handle is single-threaded, so every FFI call must hold
 //     the transaction mutex for the duration of the synchronous C call.
-//   - If ctx is cancelled, the caller is released early with ctx.Err() and the
+//   - If ctx is cancelled during a native call, the caller receives ctx.Err(). The
 //     transaction is abandoned. The in-flight FFI call continues in the
 //     background until the driver returns, at which point the native handle
 //     is freed through the async close worker.
@@ -1026,9 +991,9 @@ func (t *Transaction) QueryWithContextAndRows(ctx context.Context, query string,
 //     is returned) instead of blocking behind the in-flight call, so a
 //     deferred Close after a cancelled query does not block.
 //
-// If ctx is cancelled, the background call may keep using opts and rows until
-// the driver returns; do not call opts.Close until the transaction's pending
-// closes have drained (see WaitForPendingCloses).
+// The driver encodes rows synchronously and copies opts before the background call.
+// Cancellation during encoding waits for the encoder and leaves the transaction usable.
+// After this method returns, callers can reuse the inputs even after cancellation.
 func (t *Transaction) QueryWithContextAndOptions(ctx context.Context, query string, opts *QueryOptions, rows given.Rows) ([]map[string]any, error) {
 	meta := &queryMetadata{query: query, ctx: traceContext(ctx)}
 	if deadline, ok := ctx.Deadline(); ok {
@@ -1044,8 +1009,41 @@ func (t *Transaction) QueryWithContextAndOptions(ctx context.Context, query stri
 		})
 		return nil, err
 	}
+	return t.queryWithInputs(ctx, meta, opts, rows)
+}
+
+func (t *Transaction) queryWithInputs(ctx context.Context, meta *queryMetadata, opts *QueryOptions, rows given.Rows) ([]map[string]any, error) {
+	query := meta.query
+	var rowsJSON string
+	if !nilGivenRows(rows) {
+		if t.isAbandoned() {
+			return nil, ErrTransactionAbandoned
+		}
+		start := time.Now()
+		data, err := rows.MarshalGivenRows()
+		if err == nil && len(data) == 0 {
+			err = fmt.Errorf("given rows encoded to empty input")
+		}
+		if err != nil {
+			err = withQuery(err, query)
+			t.logQueryDuration(start, meta, 0, 0, err, func() []any { return []any{"with_rows", true, "with_options", opts != nil} })
+			return nil, err
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		rowsJSON = string(data)
+	}
+	var pending unsafe.Pointer
+	finish := func(accept bool) {
+		if pending != nil {
+			C.typedb_finish_concepts(pending, C.bool(accept))
+		}
+	}
 	if ctx.Done() == nil {
-		return t.queryWithMeta(meta, opts, rows)
+		results, err := t.queryWithMeta(meta, opts, rowsJSON, &pending)
+		finish(err == nil)
+		return results, err
 	}
 	if !t.beginContextCall() {
 		return nil, ErrTransactionAbandoned
@@ -1055,15 +1053,22 @@ func (t *Transaction) QueryWithContextAndOptions(ctx context.Context, query stri
 		results []map[string]any
 		err     error
 	}
-	ch := make(chan queryResult, 1)
+	// An unbuffered channel transfers ownership of concept handles only if
+	// the caller receives the rows. After cancellation the worker owns them.
+	ch := make(chan queryResult)
+	if opts != nil {
+		snapshot := *opts
+		opts = &snapshot
+	}
 
 	// The goroutine exists only to let the caller stop waiting on a blocking
 	// FFI call. It does not make the underlying driver operation
 	// interruptible.
 	go func() {
-		results, err := t.queryWithMeta(meta, opts, rows, "with_context", true)
-		t.finishContextCall()
-		ch <- queryResult{results: results, err: err}
+		results, err := t.queryWithMeta(meta, opts, rowsJSON, &pending, "with_context", true)
+		if !t.deliverContextResult(ctx, ch, queryResult{results: results, err: err}) {
+			finish(false)
+		}
 	}()
 
 	select {
@@ -1074,6 +1079,8 @@ func (t *Transaction) QueryWithContextAndOptions(ctx context.Context, query stri
 		})
 		return nil, ctx.Err()
 	case res := <-ch:
+		t.finishContextCall()
+		finish(res.err == nil)
 		return res.results, res.err
 	}
 }
@@ -1097,8 +1104,15 @@ func decodeMsgpack(buf *C.uchar, outLen C.size_t) ([]map[string]any, error) {
 func decodeMsgpackEach(
 	buf *C.uchar,
 	outLen C.size_t,
+	chunkRows int,
+	onChunk func(rows, bytes int),
 	fn func(rowCount int, row map[string]any) error,
 ) (int, error) {
+	// User callbacks can panic. Free each chunk before unwinding the stream.
+	defer C.typedb_free_bytes(buf, outLen)
+	if onChunk != nil {
+		onChunk(chunkRows, int(outLen))
+	}
 	if err := checkMsgpackBufferLen(uint64(outLen)); err != nil {
 		return 0, err
 	}
@@ -1252,7 +1266,8 @@ func decodeMsgpackEachBytes(
 }
 
 // Commit persists the changes made in the transaction to the database.
-// An active query stream returns ErrTransactionBusy without committing.
+// Commit returns ErrTransactionBusy during a stream or while a query
+// with a cancellable context still has a result to deliver.
 // Once the native commit starts, it consumes the underlying Rust transaction
 // handle on success or failure. The transaction cannot be reused afterwards.
 // Commit on a transaction abandoned by a cancelled QueryWithContext call
@@ -1261,20 +1276,11 @@ func (t *Transaction) Commit() (err error) {
 	start := time.Now()
 	span := t.startTxSpan("typedb.tx.commit")
 	defer func() { span.End(err) }()
-	if t.isAbandoned() {
-		t.logTransactionDuration("tx.commit", start, ErrTransactionAbandoned)
-		return ErrTransactionAbandoned
+	if err := t.lockActive(true); err != nil {
+		t.logTransactionDuration("tx.commit", start, err)
+		return err
 	}
-	t.mu.Lock()
 	defer t.mu.Unlock()
-
-	if t.streaming {
-		return ErrTransactionBusy
-	}
-	if t.ptr == nil {
-		t.logTransactionDuration("tx.commit", start, ErrNotConnected)
-		return ErrNotConnected
-	}
 
 	var commitErr *C.char
 	C.typedb_transaction_commit(t.ptr, &commitErr)
@@ -1298,20 +1304,11 @@ func (t *Transaction) Rollback() (err error) {
 	start := time.Now()
 	span := t.startTxSpan("typedb.tx.rollback")
 	defer func() { span.End(err) }()
-	if t.isAbandoned() {
-		t.logTransactionDuration("tx.rollback", start, ErrTransactionAbandoned)
-		return ErrTransactionAbandoned
+	if err := t.lockActive(false); err != nil {
+		t.logTransactionDuration("tx.rollback", start, err)
+		return err
 	}
-	t.mu.Lock()
 	defer t.mu.Unlock()
-
-	if t.streaming {
-		return ErrTransactionBusy
-	}
-	if t.ptr == nil {
-		t.logTransactionDuration("tx.rollback", start, ErrNotConnected)
-		return ErrNotConnected
-	}
 
 	var rollbackErr *C.char
 	C.typedb_transaction_rollback(t.ptr, &rollbackErr)
@@ -1364,32 +1361,18 @@ func (t *Transaction) CloseAsync(onDone func(error)) {
 		t.mu.Unlock()
 		return
 	}
-	job := t.detachCloseJobLocked(start, onDone)
+	job := t.detachCloseJobLocked(start, "close")
 	t.mu.Unlock()
 	t.closeAsyncJob(job, onDone)
 }
 
 func (t *Transaction) closeAsyncJob(job transactionCloseJob, onDone func(error)) {
-	if job.ptr == nil {
-		if onDone != nil {
-			onDone(nil)
-		}
-		return
-	}
-	if job.txType == Read && t.owner != nil && t.owner.dropReadClose {
+	job.onDone = onDone
+	if job.ptr != nil && job.txType == Read && t.owner != nil && t.owner.dropReadClose {
 		dropReadTransaction(job)
 		return
 	}
-	if t.closer.enqueue(job) {
-		return
-	}
-
-	C.typedb_transaction_drop(job.ptr)
-	job.cleanup.finish(job, false, nil, 0, true)
-	job.releaseSlot()
-	if job.onDone != nil {
-		job.onDone(nil)
-	}
+	t.closer.schedule(job)
 }
 
 // dropReadTransaction releases a detached read transaction without a checked
@@ -1415,8 +1398,7 @@ func dropReadTransaction(job transactionCloseJob) {
 // was already committed, rolled back, closed, or abandoned.
 // It returns ErrTransactionBusy while a query stream is active.
 func (t *Transaction) CloseChecked() error {
-	start := time.Now()
-	job, err := t.detachCloseJob(start, nil)
+	job, err := t.detachCloseJob()
 	if err != nil {
 		return err
 	}
@@ -1430,20 +1412,20 @@ func (t *Transaction) CloseChecked() error {
 // closing. It returns the zero job when there is nothing to close: the
 // transaction already ended, or it was abandoned (in which case the in-flight
 // query goroutine owns the handle and frees it when the driver call returns).
-func (t *Transaction) detachCloseJob(start time.Time, onDone func(error)) (transactionCloseJob, error) {
+func (t *Transaction) detachCloseJob() (transactionCloseJob, error) {
+	start := time.Now()
 	if t.isAbandoned() {
 		return transactionCloseJob{}, nil
 	}
-
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.streaming {
 		return transactionCloseJob{}, ErrTransactionBusy
 	}
-	return t.detachCloseJobLocked(start, onDone), nil
+	return t.detachCloseJobLocked(start, "close"), nil
 }
 
-func (t *Transaction) detachCloseJobLocked(start time.Time, onDone func(error)) transactionCloseJob {
+func (t *Transaction) detachCloseJobLocked(start time.Time, reason string) transactionCloseJob {
 	if t.ptr == nil {
 		return transactionCloseJob{}
 	}
@@ -1453,12 +1435,11 @@ func (t *Transaction) detachCloseJobLocked(start time.Time, onDone func(error)) 
 		dbName:   t.dbName,
 		txType:   t.txType,
 		start:    start,
-		onDone:   onDone,
 		release:  t.releaseSlot,
 		traceCtx: t.traceCtx,
 	}
 	t.ptr = nil
-	t.markClosedLocked("close")
+	t.markClosedLocked(reason)
 	if t.closer != nil {
 		t.closer.cleanup.begin(&job)
 	}

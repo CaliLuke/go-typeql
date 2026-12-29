@@ -11,11 +11,7 @@ import (
 
 // setupQueryDB creates a DB with Person model and seeds 5 persons.
 func setupQueryDB(t *testing.T) (*gotype.Database, *gotype.Manager[Person]) {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-		_ = gotype.Register[Company]()
-		_ = gotype.Register[Employment]()
-	})
+	db := setupTestDBDefault(t)
 	ctx := context.Background()
 	mgr := gotype.MustNewManager[Person](db)
 	seedPersons(t, ctx, mgr)

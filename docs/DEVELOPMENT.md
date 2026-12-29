@@ -107,7 +107,7 @@ docker compose up -d
 
 # Run integration tests (TYPEDB_GO_COMPOSE_PORT_MAP=1 opts into the localhost
 # port translation for the compose-mapped 1730 -> 1729 setup)
-TEST_DB_ADDRESS=localhost:1730 TYPEDB_GO_COMPOSE_PORT_MAP=1 go test -tags "cgo,typedb,integration" ./driver/... ./gotype/...
+TEST_DB_ADDRESS=localhost:1730 TYPEDB_GO_COMPOSE_PORT_MAP=1 go test -count=1 -tags "cgo,typedb,integration" ./ast/... ./driver/... ./gotype/...
 # Or simply:
 make test-integration
 
@@ -128,13 +128,13 @@ The project uses build tags to isolate CGo-dependent code:
 The `ast/`, `given/`, `gotype/`, and `tqlgen/` packages compile and test without build tags. Only the `driver/` package requires `cgo && typedb`.
 
 ```bash
-# Unit tests (default, no tags needed) — 738 tests
-go test ./ast/... ./given/... ./gotype/... ./tqlgen/...
+# Unit tests (default, no tags needed) — 793 tests
+go test ./...
 
 # Driver + integration tests
 # Default test address is localhost:1729. When using the repo compose file, use
 # localhost:1730 and opt into the compose port translation.
-TEST_DB_ADDRESS=localhost:1730 TYPEDB_GO_COMPOSE_PORT_MAP=1 go test -tags "cgo,typedb,integration" ./driver/... ./gotype/...
+TEST_DB_ADDRESS=localhost:1730 TYPEDB_GO_COMPOSE_PORT_MAP=1 go test -count=1 -tags "cgo,typedb,integration" ./ast/... ./driver/... ./gotype/...
 ```
 
 ## Package Dependencies

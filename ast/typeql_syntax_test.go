@@ -64,6 +64,25 @@ func TestTypeQLSyntax_Compiler(t *testing.T) {
 			)},
 		},
 		{
+			name:  "attribute value comparison",
+			nodes: []QueryNode{Match(AttributePattern{Variable: "$a", TypeName: "age", Value: Long(30)})},
+		},
+		{
+			name:  "anonymous relation with links",
+			nodes: []QueryNode{Match(Relation("", "employment", []RolePlayer{Role("links", "$p"), Role("links", "$c")}))},
+		},
+		{
+			name:  "anonymous relation with iid",
+			nodes: []QueryNode{Match(Relation("", "", nil, Iid("0xabc")))},
+		},
+		{
+			name: "unlabeled role players",
+			nodes: []QueryNode{
+				Match(Relation("$r", "employment", []RolePlayer{Role("", "$p"), Role("", "$c")})),
+				Insert(RelationStmt("assignment", Role("", "$p"), Role("", "$c"))),
+			},
+		},
+		{
 			name: "match iid and strict isa",
 			nodes: []QueryNode{Match(
 				Entity("$p", "person", Iid("0x1e00000000000000000000")),
@@ -237,9 +256,17 @@ func TestTypeQLSyntax_Compiler(t *testing.T) {
 
 // TestTypeQLSyntax_Fluent validates the fluent layer's full-query output.
 func TestTypeQLSyntax_Fluent(t *testing.T) {
+	t.Run("typed function arguments", func(t *testing.T) {
+		q, err := MatchFunction("lookup", Str("$name"), Long(3), float32(0.1)).Select("result").Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertTypeQL(t, "typed function arguments", q, "")
+	})
+
 	t.Run("match fetch (terminal)", func(t *testing.T) {
 		q, err := FluentMatch("p", "person").
-			Has("name", "Alice").
+			Has("name", Str("Alice")).
 			Fetch("p", "name", "email").
 			Build()
 		if err != nil {

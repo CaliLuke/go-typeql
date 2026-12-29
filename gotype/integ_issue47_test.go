@@ -17,9 +17,7 @@ func TestIntegration_UpdateMultipleNoneOptionals(t *testing.T) {
 	// Ported from test_update_entity_with_multiple_none_optional_attributes.
 	// Updating an entity where multiple optional fields are nil should
 	// correctly remove all those attributes (not silently skip them).
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Profile]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Profile])
 	ctx := context.Background()
 
 	mgr := gotype.MustNewManager[Profile](db)

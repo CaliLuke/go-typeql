@@ -1,4 +1,3 @@
-// Package gotype provides state tracking for sequential migrations.
 package gotype
 
 import (

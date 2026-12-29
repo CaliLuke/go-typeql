@@ -24,7 +24,7 @@ type IcItem struct {
 
 func setupCompileDB(t *testing.T) (context.Context, *gotype.Manager[IcItem]) {
 	t.Helper()
-	db := setupTestDBWith(t, func() { _ = gotype.Register[IcItem]() })
+	db := setupTestDBWith(t, gotype.Register[IcItem])
 	ctx := context.Background()
 	mgr := gotype.MustNewManager[IcItem](db)
 	tag := "abc"
@@ -133,7 +133,7 @@ func TestIntegration_Compile_OutputsByAllocatedName(t *testing.T) {
 // FunctionQuery calls a schema function and a fully qualified built-in
 // function (TypeQL 3.13.4).
 func TestIntegration_FunctionQuery(t *testing.T) {
-	db := setupTestDBWith(t, func() { _ = gotype.Register[IcItem]() })
+	db := setupTestDBWith(t, gotype.Register[IcItem])
 	ctx := context.Background()
 	if err := db.ExecuteSchema(ctx, `define
 fun double_it($x: integer) -> integer: match let $y = $x * 2; return first $y;`); err != nil {

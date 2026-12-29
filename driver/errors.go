@@ -44,13 +44,8 @@ func withQuery(err error, query string) error {
 	}
 
 	var driverErr *DriverError
-	if errors.As(err, &driverErr) {
-		if driverErr.Query != "" {
-			return err
-		}
-		clone := *driverErr
-		clone.Query = query
-		return &clone
+	if errors.As(err, &driverErr) && driverErr.Query != "" {
+		return err
 	}
 
 	return &DriverError{
@@ -71,6 +66,6 @@ var (
 	// driver call returns; the transaction cannot be reused.
 	ErrTransactionAbandoned = errors.New("driver: transaction abandoned after context cancellation")
 	// ErrTransactionBusy rejects queries, commits, rollbacks, and checked closes
-	// while a streaming query owns the transaction. IsOpen remains available.
-	ErrTransactionBusy = errors.New("driver: transaction has an active query stream")
+	// during a stream. It also rejects commits before query result delivery.
+	ErrTransactionBusy = errors.New("driver: transaction has an active query")
 )

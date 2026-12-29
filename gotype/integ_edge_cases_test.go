@@ -71,9 +71,7 @@ func TestIntegration_UpdateMultipleEntitiesSeparately(t *testing.T) {
 func TestIntegration_UpdateOptional_MultipleAttrs(t *testing.T) {
 	// Ported from test_update_multiple_optional_attrs.
 	// Update multiple optional fields at once.
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Profile]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Profile])
 	ctx := context.Background()
 
 	mgr := gotype.MustNewManager[Profile](db)
@@ -99,9 +97,7 @@ func TestIntegration_UpdateOptional_ValueToNil(t *testing.T) {
 	// Ported from test_update_optional_from_value_to_none.
 	// Setting an optional attribute from a value back to nil should
 	// remove it from the database.
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Profile]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Profile])
 	ctx := context.Background()
 
 	mgr := gotype.MustNewManager[Profile](db)
@@ -128,9 +124,7 @@ func TestIntegration_UpdateOptional_ValueToNil(t *testing.T) {
 func TestIntegration_OptionalAttrLifecycle(t *testing.T) {
 	// Ported from test_optional_attribute_lifecycle.
 	// Full lifecycle: nil → value → nil.
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Profile]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Profile])
 	ctx := context.Background()
 
 	mgr := gotype.MustNewManager[Profile](db)

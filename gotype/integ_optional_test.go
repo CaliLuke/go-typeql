@@ -10,9 +10,7 @@ import (
 )
 
 func setupProfileDB(t *testing.T) *gotype.Database {
-	return setupTestDBWith(t, func() {
-		_ = gotype.Register[Profile]()
-	})
+	return setupTestDBWith(t, gotype.Register[Profile])
 }
 
 func TestIntegration_Optional_AllNil(t *testing.T) {

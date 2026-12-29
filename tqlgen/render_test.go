@@ -374,3 +374,31 @@ func TestBuildEnumCtxAcronyms(t *testing.T) {
 		t.Errorf("Values[0].GoName = %q, want %q", ctx.Values[0].GoName, "DisplayIDAuto")
 	}
 }
+
+func TestRenderModelConfig(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.ModulePath = "example.org/fork/gotype"
+	cfg.SchemaVersion = "v1\npackage injected"
+	var out bytes.Buffer
+	if err := Render(&out, &ParsedSchema{Entities: []EntitySpec{{Name: "person"}}}, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), `"example.org/fork/gotype"`) || !strings.Contains(out.String(), "// Schema version: v1 package injected") {
+		t.Fatalf("missing model configuration:\n%s", out.String())
+	}
+}
+
+func TestRenderRejectsGeneratedMemberCollisions(t *testing.T) {
+	for _, name := range []string{"base-entity", "schema-doc", "schema-meta"} {
+		schema := &ParsedSchema{
+			Attributes: []AttributeSpec{{Name: name, ValueType: "string"}},
+			Entities: []EntitySpec{{
+				Name: "person", Doc: "Person", Meta: []MetaSpec{{Key: "type", Value: "user"}},
+				Owns: []OwnsSpec{{Attribute: name}},
+			}},
+		}
+		if err := Render(&bytes.Buffer{}, schema, DefaultConfig()); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("%s: expected collision, got %v", name, err)
+		}
+	}
+}

@@ -10,20 +10,8 @@ import (
 	"github.com/CaliLuke/go-typeql/v3/gotype"
 )
 
-func setupAggDB(t *testing.T) *gotype.Manager[Person] {
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Person]()
-		_ = gotype.Register[Company]()
-		_ = gotype.Register[Employment]()
-	})
-	ctx := context.Background()
-	mgr := gotype.MustNewManager[Person](db)
-	seedPersons(t, ctx, mgr)
-	return mgr
-}
-
 func TestIntegration_Aggregate_Sum(t *testing.T) {
-	mgr := setupAggDB(t)
+	_, mgr := setupQueryDB(t)
 	ctx := context.Background()
 
 	sum, err := mgr.Query().Sum("age").Execute(ctx)
@@ -37,7 +25,7 @@ func TestIntegration_Aggregate_Sum(t *testing.T) {
 }
 
 func TestIntegration_Aggregate_Avg(t *testing.T) {
-	mgr := setupAggDB(t)
+	_, mgr := setupQueryDB(t)
 	ctx := context.Background()
 
 	avg, err := mgr.Query().Avg("age").Execute(ctx)
@@ -51,7 +39,7 @@ func TestIntegration_Aggregate_Avg(t *testing.T) {
 }
 
 func TestIntegration_Aggregate_Min(t *testing.T) {
-	mgr := setupAggDB(t)
+	_, mgr := setupQueryDB(t)
 	ctx := context.Background()
 
 	min, err := mgr.Query().Min("age").Execute(ctx)
@@ -64,7 +52,7 @@ func TestIntegration_Aggregate_Min(t *testing.T) {
 }
 
 func TestIntegration_Aggregate_Max(t *testing.T) {
-	mgr := setupAggDB(t)
+	_, mgr := setupQueryDB(t)
 	ctx := context.Background()
 
 	max, err := mgr.Query().Max("age").Execute(ctx)
@@ -77,7 +65,7 @@ func TestIntegration_Aggregate_Max(t *testing.T) {
 }
 
 func TestIntegration_Aggregate_SumWithFilter(t *testing.T) {
-	mgr := setupAggDB(t)
+	_, mgr := setupQueryDB(t)
 	ctx := context.Background()
 
 	// Sum where age > 25: 30 + 35 + 28 = 93
@@ -91,7 +79,7 @@ func TestIntegration_Aggregate_SumWithFilter(t *testing.T) {
 }
 
 func TestIntegration_Aggregate_EmptySet(t *testing.T) {
-	mgr := setupAggDB(t)
+	_, mgr := setupQueryDB(t)
 	ctx := context.Background()
 
 	// Sum where age > 1000: nobody matches → 0
@@ -105,7 +93,7 @@ func TestIntegration_Aggregate_EmptySet(t *testing.T) {
 }
 
 func TestIntegration_Aggregate_StdAndVariance(t *testing.T) {
-	mgr := setupAggDB(t)
+	_, mgr := setupQueryDB(t)
 	ctx := context.Background()
 
 	// Ages 30, 25, 35, 28: squared deviations from 29.5 sum to 53, so the
@@ -127,7 +115,7 @@ func TestIntegration_Aggregate_StdAndVariance(t *testing.T) {
 }
 
 func TestIntegration_GroupBy_Aggregate(t *testing.T) {
-	mgr := setupAggDB(t)
+	_, mgr := setupQueryDB(t)
 	ctx := context.Background()
 
 	groups, err := mgr.Query().GroupBy("name").Aggregate(ctx,

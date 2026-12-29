@@ -1,4 +1,3 @@
-// Package gotype provides a fluent query builder for TypeDB.
 package gotype
 
 import (
@@ -175,14 +174,11 @@ func (q *Query[T]) DeleteNoCount(ctx context.Context) error {
 }
 
 func (q *Query[T]) writeWithoutCount(ctx context.Context, op, query string) error {
-	if err := ctx.Err(); err != nil {
-		return fmt.Errorf("%s %s: %w", op, q.mgr.info.TypeName, err)
-	}
-	return q.mgr.withWriteTx(ctx, op, q.mgr.writeTx, func(tx Tx) error {
+	return q.mgr.withWriteTx(ctx, op, func(tx Tx) error {
 		if _, err := tx.QueryWithContext(ctx, query); err != nil {
 			return fmt.Errorf("%s %s: %w", op, q.mgr.info.TypeName, err)
 		}
-		return ctx.Err()
+		return nil
 	})
 }
 
@@ -190,7 +186,7 @@ func (q *Query[T]) writeWithoutCount(ctx context.Context, op, query string) erro
 // inside a (possibly bound) write transaction and returns the count.
 func (q *Query[T]) countThenWrite(ctx context.Context, op, countQuery, countKey, writeQuery string) (int64, error) {
 	var count int64
-	err := q.mgr.withWriteTx(ctx, op, q.mgr.writeTx, func(tx Tx) error {
+	err := q.mgr.withWriteTx(ctx, op, func(tx Tx) error {
 		countResults, err := tx.QueryWithContext(ctx, countQuery)
 		if err != nil {
 			return fmt.Errorf("%s %s: count: %w", op, q.mgr.info.TypeName, err)
@@ -352,32 +348,32 @@ func (q *Query[T]) buildDeleteQuery() (string, error) {
 func (q *Query[T]) UpdateWith(ctx context.Context, fn func(*T)) ([]*T, error) {
 	ctx, span := q.mgr.startOp(ctx, "gotype.Query.UpdateWith")
 	defer span.End(nil)
+	if fn == nil {
+		return nil, fmt.Errorf("update_with %s: callback must not be nil", q.mgr.info.TypeName)
+	}
 	query, err := q.buildQuery()
 	if err != nil {
 		return nil, fmt.Errorf("update_with %s: build: %w", q.mgr.info.TypeName, err)
 	}
 
 	var results []*T
-	err = q.mgr.withWriteTx(ctx, "update_with", q.mgr.writeTx, func(tx Tx) error {
-		// Phase 1: fetch matching instances within the write transaction
-		rawResults, err := tx.QueryWithContext(ctx, query)
+	err = q.mgr.withWriteTx(ctx, "update_with", func(tx Tx) error {
+		bound := *q.mgr
+		bound.tx = tx
+		var err error
+		results, err = bound.readHydrated(ctx, query)
 		if err != nil {
 			return fmt.Errorf("update_with %s: fetch: %w", q.mgr.info.TypeName, err)
 		}
-		results, err = q.mgr.hydrateResults(rawResults)
-		if err != nil {
-			return fmt.Errorf("update_with %s: hydrate: %w", q.mgr.info.TypeName, err)
-		}
-		if len(results) == 0 {
-			return nil
-		}
-
-		// Phase 2: apply function to all instances
 		for _, inst := range results {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 			fn(inst)
 		}
-
-		// Phase 3: persist all updates in the same transaction
+		if len(results) == 0 || ctx.Err() != nil {
+			return ctx.Err()
+		}
 		return q.mgr.persistUpdatesInTx(ctx, tx, results, "update_with")
 	})
 	if err != nil {
@@ -461,282 +457,6 @@ func (q *Query[T]) buildBulkUpdateQuery(updates map[string]any) (string, error) 
 		fmt.Sprintf("\ninsert $%s %s;", root, strings.Join(insHas, ", ")), nil
 }
 
-// --- Aggregate queries ---
-
-// AggregateQuery runs a reduce query and returns a single numeric result.
-type AggregateQuery[T any] struct {
-	mgr     *Manager[T]
-	filters []Filter
-	attr    string
-	fn      string // sum, mean, min, max, std, median
-}
-
-// Sum creates an aggregate query for the sum of an attribute.
-func (q *Query[T]) Sum(attr string) *AggregateQuery[T] {
-	return &AggregateQuery[T]{mgr: q.mgr, filters: q.filters, attr: attr, fn: "sum"}
-}
-
-// Avg creates an aggregate query for the mean of an attribute.
-func (q *Query[T]) Avg(attr string) *AggregateQuery[T] {
-	return &AggregateQuery[T]{mgr: q.mgr, filters: q.filters, attr: attr, fn: "mean"}
-}
-
-// Min creates an aggregate query for the minimum of an attribute.
-func (q *Query[T]) Min(attr string) *AggregateQuery[T] {
-	return &AggregateQuery[T]{mgr: q.mgr, filters: q.filters, attr: attr, fn: "min"}
-}
-
-// Max creates an aggregate query for the maximum of an attribute.
-func (q *Query[T]) Max(attr string) *AggregateQuery[T] {
-	return &AggregateQuery[T]{mgr: q.mgr, filters: q.filters, attr: attr, fn: "max"}
-}
-
-// Median creates an aggregate query for the median of an attribute.
-func (q *Query[T]) Median(attr string) *AggregateQuery[T] {
-	return &AggregateQuery[T]{mgr: q.mgr, filters: q.filters, attr: attr, fn: "median"}
-}
-
-// Std creates an aggregate query for the standard deviation of an attribute.
-func (q *Query[T]) Std(attr string) *AggregateQuery[T] {
-	return &AggregateQuery[T]{mgr: q.mgr, filters: q.filters, attr: attr, fn: "std"}
-}
-
-// Variance creates an aggregate query for the variance of an attribute.
-func (q *Query[T]) Variance(attr string) *AggregateQuery[T] {
-	return &AggregateQuery[T]{mgr: q.mgr, filters: q.filters, attr: attr, fn: "variance"}
-}
-
-// Execute runs the aggregate query and returns the result as float64.
-func (aq *AggregateQuery[T]) Execute(ctx context.Context) (float64, error) {
-	if err := validateFilters(aq.filters...); err != nil {
-		return 0, fmt.Errorf("%s %s.%s: %w", aq.fn, aq.mgr.info.TypeName, aq.attr, err)
-	}
-	if err := validateAttrName(aq.attr); err != nil {
-		return 0, fmt.Errorf("%s %s: %w", aq.fn, aq.mgr.info.TypeName, err)
-	}
-	red, err := reducerFor(aq.fn)
-	if err != nil {
-		return 0, fmt.Errorf("%s %s.%s: %w", aq.fn, aq.mgr.info.TypeName, aq.attr, err)
-	}
-	m, err := newMatchBuilder(aq.mgr.info.TypeName, aq.filters)
-	if err != nil {
-		return 0, fmt.Errorf("%s %s.%s: %w", aq.fn, aq.mgr.info.TypeName, aq.attr, err)
-	}
-	attrVar := m.attr(aq.attr)
-	out := m.output(famReduce, 0)
-	match, err := m.match()
-	if err != nil {
-		return 0, fmt.Errorf("%s %s.%s: %w", aq.fn, aq.mgr.info.TypeName, aq.attr, err)
-	}
-	query := match + fmt.Sprintf("\nreduce $%s = %s($%s);", out, red.typeql, attrVar)
-
-	results, err := aq.mgr.readQuery(ctx, query)
-	if err != nil {
-		return 0, fmt.Errorf("%s %s.%s: %w", aq.fn, aq.mgr.info.TypeName, aq.attr, err)
-	}
-	if len(results) == 0 {
-		return 0, nil
-	}
-	val, err := floatFromResult(results[0], out)
-	if err != nil {
-		return 0, fmt.Errorf("%s %s.%s: %w", aq.fn, aq.mgr.info.TypeName, aq.attr, err)
-	}
-	return red.finish(val), nil
-}
-
-// reducer is the TypeQL reduce function that computes an aggregate, plus a
-// post-processing step for aggregates TypeQL has no reducer for.
-type reducer struct {
-	typeql string
-	post   func(float64) float64
-}
-
-func (r reducer) finish(v float64) float64 {
-	if r.post != nil {
-		return r.post(v)
-	}
-	return v
-}
-
-// reducerFor maps an aggregate function name to its TypeQL reducer. Names are
-// interpolated into the query, so anything outside this list is rejected.
-// TypeQL has no avg or variance reducers: avg is mean, and variance is the
-// square of std (the sample standard deviation).
-func reducerFor(fn string) (reducer, error) {
-	switch fn {
-	case "sum", "mean", "min", "max", "median", "std", "count":
-		return reducer{typeql: fn}, nil
-	case "avg":
-		return reducer{typeql: "mean"}, nil
-	case "variance":
-		return reducer{typeql: "std", post: func(v float64) float64 { return v * v }}, nil
-	}
-	return reducer{}, fmt.Errorf("gotype: unsupported aggregate function %q", fn)
-}
-
-// --- Multi-aggregate ---
-
-// AggregateSpec describes a single aggregation to compute.
-type AggregateSpec struct {
-	Attr string
-	Fn   string // sum, mean, min, max, std, median, variance, count
-}
-
-// Aggregate runs multiple aggregations in one call and returns named results.
-// Each spec produces a result keyed by "fn_attr" (e.g., "sum_age", "mean_score").
-// All aggregations are computed in a single query using multiple reduce assignments.
-func (q *Query[T]) Aggregate(ctx context.Context, specs ...AggregateSpec) (map[string]float64, error) {
-	ctx, span := q.mgr.startOp(ctx, "gotype.Query.Aggregate")
-	defer span.End(nil)
-	if len(specs) == 0 {
-		return nil, nil
-	}
-	if err := validateFilters(q.filters...); err != nil {
-		return nil, fmt.Errorf("aggregate %s: %w", q.mgr.info.TypeName, err)
-	}
-	reducers := make([]reducer, len(specs))
-	for i, spec := range specs {
-		if err := validateAttrName(spec.Attr); err != nil {
-			return nil, fmt.Errorf("aggregate %s: %w", q.mgr.info.TypeName, err)
-		}
-		red, err := reducerFor(spec.Fn)
-		if err != nil {
-			return nil, fmt.Errorf("aggregate %s: %w", q.mgr.info.TypeName, err)
-		}
-		reducers[i] = red
-	}
-
-	m, err := q.newMatch()
-	if err != nil {
-		return nil, fmt.Errorf("aggregate %s: %w", q.mgr.info.TypeName, err)
-	}
-	// One reduce assignment per spec. Attribute variables are query-scope
-	// variables (shared with filters, R3); outputs are reduce outputs (R8).
-	assignments := make([]string, len(specs))
-	outs := make([]string, len(specs))
-	resultKeys := make([]string, len(specs))
-	for i, spec := range specs {
-		attrVar := m.attr(spec.Attr)
-		outs[i] = m.output(famReduce, i)
-		resultKeys[i] = spec.Fn + "_" + spec.Attr
-		assignments[i] = fmt.Sprintf("$%s = %s($%s)", outs[i], reducers[i].typeql, attrVar)
-	}
-	match, err := m.match()
-	if err != nil {
-		return nil, fmt.Errorf("aggregate %s: %w", q.mgr.info.TypeName, err)
-	}
-	query := match + "\nreduce " + strings.Join(assignments, ", ") + ";"
-
-	// Execute query
-	rawResults, err := q.mgr.readQuery(ctx, query)
-	if err != nil {
-		return nil, err
-	}
-	if len(rawResults) == 0 {
-		return nil, nil
-	}
-
-	// Parse results - reduce returns single row with multiple values
-	flat := unwrapResult(rawResults[0])
-	results := make(map[string]float64, len(specs))
-	for i, key := range resultKeys {
-		// Read each output by its allocated name, which can carry a suffix.
-		val, err := floatFromResult(flat, outs[i])
-		if err != nil {
-			return nil, fmt.Errorf("aggregate %s (%s): %w", q.mgr.info.TypeName, key, err)
-		}
-		results[key] = reducers[i].finish(val)
-	}
-
-	return results, nil
-}
-
-// --- GroupBy ---
-
-// GroupByQuery groups results by an attribute and supports aggregate operations.
-type GroupByQuery[T any] struct {
-	mgr     *Manager[T]
-	filters []Filter
-	groupBy string
-}
-
-// GroupBy creates a grouped query for computing per-group aggregates.
-func (q *Query[T]) GroupBy(attr string) *GroupByQuery[T] {
-	return &GroupByQuery[T]{mgr: q.mgr, filters: q.filters, groupBy: attr}
-}
-
-// Aggregate runs aggregations per group and returns results keyed by group value.
-// Returns map[groupValue]map[aggKey]float64, where aggKey is "fn_attr".
-func (gq *GroupByQuery[T]) Aggregate(ctx context.Context, specs ...AggregateSpec) (map[string]map[string]float64, error) {
-	if len(specs) == 0 {
-		return nil, nil
-	}
-	if err := validateFilters(gq.filters...); err != nil {
-		return nil, fmt.Errorf("groupby %s: %w", gq.mgr.info.TypeName, err)
-	}
-	if err := validateAttrName(gq.groupBy); err != nil {
-		return nil, fmt.Errorf("groupby %s: %w", gq.mgr.info.TypeName, err)
-	}
-	reducers := make([]reducer, len(specs))
-	for i, spec := range specs {
-		if err := validateAttrName(spec.Attr); err != nil {
-			return nil, fmt.Errorf("groupby %s: %w", gq.mgr.info.TypeName, err)
-		}
-		red, err := reducerFor(spec.Fn)
-		if err != nil {
-			return nil, fmt.Errorf("groupby %s: %w", gq.mgr.info.TypeName, err)
-		}
-		reducers[i] = red
-	}
-
-	m, err := newMatchBuilder(gq.mgr.info.TypeName, gq.filters)
-	if err != nil {
-		return nil, fmt.Errorf("groupby %s: %w", gq.mgr.info.TypeName, err)
-	}
-	// The group variable and the aggregated attributes are query-scope
-	// attribute variables (shared with filters and with each other, R3).
-	groupVar := m.attr(gq.groupBy)
-	reduces := make([]string, len(specs))
-	outs := make([]string, len(specs))
-	for i, spec := range specs {
-		av := m.attr(spec.Attr)
-		outs[i] = m.output(famReduce, i)
-		reduces[i] = fmt.Sprintf("$%s = %s($%s)", outs[i], reducers[i].typeql, av)
-	}
-	match, err := m.match()
-	if err != nil {
-		return nil, fmt.Errorf("groupby %s: %w", gq.mgr.info.TypeName, err)
-	}
-	query := match + fmt.Sprintf("\nreduce %s groupby $%s;", strings.Join(reduces, ", "), groupVar)
-
-	rawResults, err := gq.mgr.readQuery(ctx, query)
-	if err != nil {
-		return nil, fmt.Errorf("groupby %s: %w", gq.mgr.info.TypeName, err)
-	}
-
-	// Parse results: each row holds the group variable and the reduced values.
-	results := make(map[string]map[string]float64)
-	for _, row := range rawResults {
-		flat := unwrapResult(row)
-		group, ok := flat[groupVar]
-		if !ok {
-			return nil, fmt.Errorf("groupby %s: result row has no %q key", gq.mgr.info.TypeName, groupVar)
-		}
-		groupVal := fmt.Sprintf("%v", unwrapValue(group))
-		aggs := make(map[string]float64)
-		for i, spec := range specs {
-			key := spec.Fn + "_" + spec.Attr
-			val, err := floatFromResult(flat, outs[i])
-			if err != nil {
-				return nil, fmt.Errorf("groupby %s (%s): %w", gq.mgr.info.TypeName, key, err)
-			}
-			aggs[key] = reducers[i].finish(val)
-		}
-		results[groupVal] = aggs
-	}
-	return results, nil
-}
-
 // --- Manager integration ---
 
 // Query returns a new chainable query builder for this model.
@@ -745,14 +465,6 @@ func (m *Manager[T]) Query() *Query[T] {
 }
 
 // --- Helpers ---
-
-// extractCount leniently reads the "count" key of a reduce result, returning
-// 0 when the value is missing or unrecognized. Prefer countFromResult, which
-// surfaces those conditions as errors.
-func extractCount(result map[string]any) int64 {
-	n, _ := countFromResult(result)
-	return n
-}
 
 // countFromResult reads the "count" key of a reduce result row. A missing key
 // or an unrecognized value shape is an error rather than a silent zero.
@@ -780,48 +492,42 @@ func floatFromResult(result map[string]any, key string) (float64, error) {
 	return toFloat64(unwrapValue(raw))
 }
 
-// toInt64 converts a value to int64, handling TypeDB 3.x "Value(integer: N)"
-// strings. A nil value (aggregate over an empty set) converts to 0; any other
-// unrecognized shape is an error.
+// Parse integer strings directly to preserve counts above 2^53.
 func toInt64(v any) (int64, error) {
-	switch n := v.(type) {
-	case nil:
-		return 0, nil
-	case float64:
-		return int64(n), nil
-	case int64:
-		return n, nil
-	case uint64:
-		return int64(n), nil
-	case int:
-		return int64(n), nil
-	case string:
-		f, err := parseValueString(n)
+	if s, ok := v.(string); ok {
+		for _, prefix := range []string{"Value(integer: ", "Value(long: "} {
+			if body, ok := strings.CutPrefix(s, prefix); ok && strings.HasSuffix(body, ")") {
+				n, err := strconv.ParseUint(strings.TrimSuffix(body, ")"), 10, 63)
+				if err != nil {
+					return 0, fmt.Errorf("invalid count %q: %w", s, err)
+				}
+				return int64(n), nil
+			}
+		}
+		n, err := parseValueString(s)
 		if err != nil {
 			return 0, err
 		}
-		return int64(f), nil
+		v = n
 	}
-	return 0, fmt.Errorf("cannot convert %T value %v to int64", v, v)
+	if n, ok := coerceInt64Fast(v); ok && n >= 0 {
+		return n, nil
+	}
+	return 0, fmt.Errorf("invalid count %v (%T)", v, v)
 }
 
 // toFloat64 converts a value to float64, handling TypeDB 3.x "Value(type: N)"
 // strings. A nil value (aggregate over an empty set) converts to 0; any other
 // unrecognized shape is an error.
 func toFloat64(v any) (float64, error) {
-	switch n := v.(type) {
-	case nil:
+	if v == nil {
 		return 0, nil
-	case float64:
+	}
+	if s, ok := v.(string); ok {
+		return parseValueString(s)
+	}
+	if n, ok := coerceFloat64Fast(v); ok {
 		return n, nil
-	case int64:
-		return float64(n), nil
-	case uint64:
-		return float64(n), nil
-	case int:
-		return float64(n), nil
-	case string:
-		return parseValueString(n)
 	}
 	return 0, fmt.Errorf("cannot convert %T value %v to float64", v, v)
 }

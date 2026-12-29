@@ -373,3 +373,29 @@ func TestRegister_GoNameCollisionErrors(t *testing.T) {
 		t.Fatal("expected error for case-insensitive Go name collision")
 	}
 }
+
+type cycleParent struct {
+	BaseEntity `typedb:"sub:cycle-child"`
+}
+type cycleChild struct {
+	BaseEntity `typedb:"sub:cycle-parent"`
+}
+type invalidSubtype struct {
+	BaseRelation `typedb:"sub:zzz-parent-model"`
+}
+
+func TestRegisterRejectsInvalidInheritanceRegardlessOfOrder(t *testing.T) {
+	for _, pair := range [][2]func() error{
+		{Register[cycleParent], Register[cycleChild]},
+		{Register[invalidSubtype], Register[zzzParentModel]},
+		{Register[zzzParentModel], Register[invalidSubtype]},
+	} {
+		ClearRegistry()
+		if err := pair[0](); err != nil {
+			t.Fatal(err)
+		}
+		if err := pair[1](); err == nil || len(RegisteredTypes()) != 1 {
+			t.Fatalf("invalid hierarchy accepted, err=%v", err)
+		}
+	}
+}

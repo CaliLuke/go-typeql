@@ -48,9 +48,7 @@ func TestIntegration_AttrCRUD_Integer(t *testing.T) {
 func TestIntegration_AttrCRUD_Double(t *testing.T) {
 	// Ported from test_double_insert/fetch/update/delete.
 	// Full CRUD cycle for float64 (double) attributes.
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Profile]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Profile])
 	ctx := context.Background()
 
 	mgr := gotype.MustNewManager[Profile](db)
@@ -81,9 +79,7 @@ func TestIntegration_AttrCRUD_Double(t *testing.T) {
 func TestIntegration_AttrCRUD_Boolean(t *testing.T) {
 	// Ported from test_boolean_insert/fetch/update/delete.
 	// Full CRUD cycle for boolean attributes.
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[Profile]()
-	})
+	db := setupTestDBWith(t, gotype.Register[Profile])
 	ctx := context.Background()
 
 	mgr := gotype.MustNewManager[Profile](db)
@@ -145,9 +141,7 @@ func TestIntegration_AttrCRUD_String(t *testing.T) {
 func TestIntegration_AttrCRUD_ZeroValues(t *testing.T) {
 	// Ported from type roundtrip zero values.
 	// Zero values for each type should round-trip correctly.
-	db := setupTestDBWith(t, func() {
-		_ = gotype.Register[TypeTest]()
-	})
+	db := setupTestDBWith(t, gotype.Register[TypeTest])
 	ctx := context.Background()
 
 	mgr := gotype.MustNewManager[TypeTest](db)

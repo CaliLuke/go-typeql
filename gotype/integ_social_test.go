@@ -64,15 +64,15 @@ type CommentedOn struct {
 // ---------------------------------------------------------------------------
 
 func setupSocialDB(t *testing.T) *gotype.Database {
-	return setupTestDBWith(t, func() {
-		_ = gotype.Register[SocialUser]()
-		_ = gotype.Register[Post]()
-		_ = gotype.Register[Comment]()
-		_ = gotype.Register[Follows]()
-		_ = gotype.Register[SocialFriendship]()
-		_ = gotype.Register[Authored]()
-		_ = gotype.Register[CommentedOn]()
-	})
+	return setupTestDBWith(t,
+		gotype.Register[SocialUser],
+		gotype.Register[Post],
+		gotype.Register[Comment],
+		gotype.Register[Follows],
+		gotype.Register[SocialFriendship],
+		gotype.Register[Authored],
+		gotype.Register[CommentedOn],
+	)
 }
 
 type socialFixture struct {

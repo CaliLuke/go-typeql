@@ -2,6 +2,8 @@ package ast
 
 import (
 	"fmt"
+	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/CaliLuke/go-typeql/v3/internal/naming"
@@ -57,46 +59,117 @@ type fluentState struct {
 	sortClause       *SortClause
 	offsetClause     *OffsetClause
 	limitClause      *LimitClause
-	// err records a deferred builder error (e.g. a constraint that could not
-	// be attached). It is carried through clones and returned by Build.
+	// Build returns deferred errors from earlier stages.
 	err error
 }
 
-func (s fluentState) clone() fluentState {
-	cp := fluentState{
-		compiler:         s.compiler,
-		mainVar:          s.mainVar,
-		err:              s.err,
-		matchPatterns:    append([]Pattern(nil), s.matchPatterns...),
-		matchLet:         append([]LetAssignment(nil), s.matchLet...),
-		deleteStatements: append([]Statement(nil), s.deleteStatements...),
-		insertStatements: append([]Statement(nil), s.insertStatements...),
-		fetchItems:       append([]FetchItem(nil), s.fetchItems...),
-		selectVars:       append([]string(nil), s.selectVars...),
+// Builders copy only the slices they change. Copy the clause slices before
+// external callers can edit them through Nodes or BuildNodes.
+func (s fluentState) snapshot() []QueryNode {
+	s.matchPatterns = clonePatterns(s.matchPatterns)
+	s.matchLet = slices.Clone(s.matchLet)
+	for i := range s.matchLet {
+		a := &s.matchLet[i]
+		a.Variables = slices.Clone(a.Variables)
+		a.Expression = cloneExpression(a.Expression)
 	}
-	if s.sortClause != nil {
-		sortCopy := *s.sortClause
-		cp.sortClause = &sortCopy
+	s.deleteStatements = slices.Clone(s.deleteStatements)
+	s.insertStatements = slices.Clone(s.insertStatements)
+	for i, stmt := range s.insertStatements {
+		if has, ok := stmt.(HasStatement); ok {
+			has.Value = cloneValue(has.Value)
+			s.insertStatements[i] = has
+		}
 	}
-	if s.offsetClause != nil {
-		offsetCopy := *s.offsetClause
-		cp.offsetClause = &offsetCopy
+	s.selectVars = slices.Clone(s.selectVars)
+	return s.nodes()
+}
+
+func clonePatterns(patterns []Pattern) []Pattern {
+	out := slices.Clone(patterns)
+	for i, pattern := range out {
+		switch p := pattern.(type) {
+		case EntityPattern:
+			p.Constraints = cloneConstraints(p.Constraints)
+			out[i] = p
+		case RelationPattern:
+			p.RolePlayers = slices.Clone(p.RolePlayers)
+			p.Constraints = cloneConstraints(p.Constraints)
+			out[i] = p
+		case NotPattern:
+			p.Patterns = clonePatterns(p.Patterns)
+			out[i] = p
+		case OrPattern:
+			p.Alternatives = slices.Clone(p.Alternatives)
+			for j, alt := range p.Alternatives {
+				p.Alternatives[j] = clonePatterns(alt)
+			}
+			out[i] = p
+		case AttributePattern:
+			p.Value = cloneValue(p.Value)
+			out[i] = p
+		case ValueComparisonPattern:
+			p.Value = cloneExpression(p.Value)
+			out[i] = p
+		}
 	}
-	if s.limitClause != nil {
-		limitCopy := *s.limitClause
-		cp.limitClause = &limitCopy
+	return out
+}
+
+func cloneConstraints(constraints []Constraint) []Constraint {
+	out := slices.Clone(constraints)
+	for i, constraint := range out {
+		if has, ok := constraint.(HasConstraint); ok {
+			has.Value = cloneExpression(has.Value)
+			out[i] = has
+		}
 	}
-	return cp
+	return out
+}
+
+func cloneExpression(expr any) any {
+	if value, ok := expr.(Value); ok {
+		return cloneValue(value)
+	}
+	// Freeze mutable Go arguments with the same conversion as the compiler.
+	// Keep bare strings unchanged because they can refer to variables.
+	switch reflect.ValueOf(expr).Kind() {
+	case reflect.Pointer, reflect.Slice, reflect.Map, reflect.Struct, reflect.Array:
+		return ValueFromGo(expr)
+	}
+	return expr
+}
+
+func cloneValue(value Value) Value {
+	switch v := value.(type) {
+	case FunctionCallValue:
+		v.Args = slices.Clone(v.Args)
+		for i, arg := range v.Args {
+			v.Args[i] = cloneExpression(arg)
+		}
+		return v
+	case ArithmeticValue:
+		v.Left = cloneExpression(v.Left)
+		v.Right = cloneExpression(v.Right)
+		return v
+	default:
+		return value
+	}
+}
+
+func (s *fluentState) selectVariables(vars []string) {
+	s.selectVars = slices.Grow(slices.Clip(s.selectVars), len(vars))
+	for _, v := range vars {
+		s.selectVars = append(s.selectVars, ensureVar(v))
+	}
 }
 
 func (s fluentState) nodes() []QueryNode {
 	nodes := make([]QueryNode, 0, 8)
-	if len(s.matchLet) > 0 || len(s.matchPatterns) > 0 {
-		if len(s.matchLet) > 0 {
-			nodes = append(nodes, MatchLetClause{Patterns: s.matchPatterns, Assignments: s.matchLet})
-		} else {
-			nodes = append(nodes, Match(s.matchPatterns...))
-		}
+	if len(s.matchLet) > 0 {
+		nodes = append(nodes, MatchLetClause{Patterns: s.matchPatterns, Assignments: s.matchLet})
+	} else if len(s.matchPatterns) > 0 {
+		nodes = append(nodes, Match(s.matchPatterns...))
 	}
 	if len(s.deleteStatements) > 0 {
 		nodes = append(nodes, Delete(s.deleteStatements...))
@@ -212,29 +285,28 @@ func FluentMatch(varName, typeName string) MatchStage {
 func FluentPatterns(patterns ...Pattern) MatchStage {
 	return MatchBuilder{state: fluentState{
 		mainVar:       inferMainVar(patterns),
-		matchPatterns: append([]Pattern(nil), patterns...),
+		matchPatterns: slices.Clone(patterns),
 	}}
 }
 
 // MatchFunction starts a fluent function query compiled as match-let.
 func MatchFunction(funcName string, args ...any) FunctionStage {
-	compiledArgs := make([]string, 0, len(args))
-	for _, arg := range args {
-		switch v := arg.(type) {
-		case string:
-			if strings.HasPrefix(v, "$") {
-				compiledArgs = append(compiledArgs, v)
-			} else {
-				compiledArgs = append(compiledArgs, FormatGoValue(v))
-			}
-		default:
-			compiledArgs = append(compiledArgs, FormatGoValue(v))
+	// Keep the historical float32 spelling for function arguments. Stored
+	// attribute values use the widened double representation in ValueFromGo.
+	var compiler Compiler
+	call, err := joinCompiled(funcName+"(", ", ", ")", args, func(arg any) (string, error) {
+		v := reflect.ValueOf(arg)
+		for v.Kind() == reflect.Pointer {
+			v = v.Elem()
 		}
-	}
-
-	call := fmt.Sprintf("%s(%s)", funcName, strings.Join(compiledArgs, ", "))
+		if v.Kind() == reflect.Float32 {
+			return formatFloat(float32(v.Float())), nil
+		}
+		return compiler.compileValueOrVar(arg)
+	})
 	return FunctionBuilder{state: fluentState{
 		mainVar: "$result",
+		err:     err,
 		matchLet: []LetAssignment{{
 			Variables:  []string{"$result"},
 			Expression: call,
@@ -247,18 +319,16 @@ func MatchFunction(funcName string, args ...any) FunctionStage {
 // FluentMatch or an entity-first FluentPatterns); otherwise a deferred error
 // is recorded and returned by Build.
 func (b MatchBuilder) Has(attrName string, value any) MatchStage {
-	next := b.state.clone()
-	next.addPatternConstraint(Has(attrName, ValueFromGo(value)))
-	return MatchBuilder{state: next}
+	b.state.addPatternConstraint(Has(attrName, ValueFromGo(value)))
+	return b
 }
 
 // Iid adds an iid constraint to the primary matched variable.
 // Like Has, it requires an entity-first builder; otherwise a deferred error
 // is recorded and returned by Build.
 func (b MatchBuilder) Iid(iid string) MatchStage {
-	next := b.state.clone()
-	next.addPatternConstraint(Iid(iid))
-	return MatchBuilder{state: next}
+	b.state.addPatternConstraint(Iid(iid))
+	return b
 }
 
 // MatchByIdentifier matches by IID (as determined by matcher) or falls back to attribute matching.
@@ -276,92 +346,74 @@ func (b MatchBuilder) MatchByIdentifier(identifier, attrName string, matcher Ide
 
 // Where appends arbitrary patterns to the match clause.
 func (b MatchBuilder) Where(patterns ...Pattern) MatchStage {
-	next := b.state.clone()
-	next.matchPatterns = append(next.matchPatterns, patterns...)
-	return MatchBuilder{state: next}
+	b.state.matchPatterns = append(slices.Clip(b.state.matchPatterns), patterns...)
+	return b
 }
 
 // Or appends an or-pattern with alternatives to the match clause.
 func (b MatchBuilder) Or(alternatives ...[]Pattern) MatchStage {
-	next := b.state.clone()
-	next.matchPatterns = append(next.matchPatterns, Or(alternatives...))
-	return MatchBuilder{state: next}
+	return b.Where(Or(alternatives...))
 }
 
 // Let appends let assignments to the match clause.
 func (b MatchBuilder) Let(assignments ...LetAssignment) MatchStage {
-	next := b.state.clone()
-	next.matchLet = append(next.matchLet, assignments...)
-	return MatchBuilder{state: next}
+	b.state.matchLet = append(slices.Clip(b.state.matchLet), assignments...)
+	return b
 }
 
 // Set emits a standard Match-Delete-Insert sequence for updating one attribute.
 func (b MatchBuilder) Set(attrName string, value any) MatchStage {
-	next := b.state.clone()
-	// naming.VarLabel is injective, so chained Sets on attributes such as
-	// first-name and first_name bind distinct old-value variables.
+	// Keep first-name and first_name distinct in chained updates.
 	oldVar := "$old_" + naming.VarLabel(attrName)
-	next.matchPatterns = append(next.matchPatterns, HasPattern{ThingVar: next.mainVar, AttrType: attrName, AttrVar: oldVar})
-	next.deleteStatements = append(next.deleteStatements, DeleteHas(oldVar, next.mainVar))
-	next.insertStatements = append(next.insertStatements, HasStmt(next.mainVar, attrName, ValueFromGo(value)))
-	return MatchBuilder{state: next}
+	b.state.matchPatterns = append(slices.Clip(b.state.matchPatterns), HasPattern{ThingVar: b.state.mainVar, AttrType: attrName, AttrVar: oldVar})
+	b.state.deleteStatements = append(slices.Clip(b.state.deleteStatements), DeleteHas(oldVar, b.state.mainVar))
+	b.state.insertStatements = append(slices.Clip(b.state.insertStatements), HasStmt(b.state.mainVar, attrName, ValueFromGo(value)))
+	return b
 }
 
 // DeleteHas emits an explicit delete-has statement.
 func (b MatchBuilder) DeleteHas(attrVar, ownerVar string) MatchStage {
-	next := b.state.clone()
 	attr := ensureVar(attrVar)
 	if attrVar == "" {
 		attr = "$old"
 	}
 	owner := ensureVar(ownerVar)
 	if ownerVar == "" {
-		owner = next.mainVar
+		owner = b.state.mainVar
 	}
-	next.deleteStatements = append(next.deleteStatements, DeleteHas(attr, owner))
-	return MatchBuilder{state: next}
+	b.state.deleteStatements = append(slices.Clip(b.state.deleteStatements), DeleteHas(attr, owner))
+	return b
 }
 
 // InsertHas emits an explicit has insert statement.
 func (b MatchBuilder) InsertHas(ownerVar, attrName string, value any) MatchStage {
-	next := b.state.clone()
 	owner := ensureVar(ownerVar)
 	if ownerVar == "" {
-		owner = next.mainVar
+		owner = b.state.mainVar
 	}
-	next.insertStatements = append(next.insertStatements, HasStmt(owner, attrName, ValueFromGo(value)))
-	return MatchBuilder{state: next}
+	b.state.insertStatements = append(slices.Clip(b.state.insertStatements), HasStmt(owner, attrName, ValueFromGo(value)))
+	return b
 }
 
 // DeleteThing deletes the primary matched variable.
 func (b MatchBuilder) DeleteThing() MatchStage {
-	next := b.state.clone()
-	next.deleteStatements = append(next.deleteStatements, DeleteThingStatement{Variable: next.mainVar})
-	return MatchBuilder{state: next}
+	b.state.deleteStatements = append(slices.Clip(b.state.deleteStatements), DeleteThingStatement{Variable: b.state.mainVar})
+	return b
 }
 
 // Fetch fetches one or more attributes from a variable.
 func (b MatchBuilder) Fetch(varName string, attrNames ...string) MatchResultStage {
-	next := b.state.clone()
-	v := ensureVar(varName)
-	for _, attr := range attrNames {
-		next.fetchItems = append(next.fetchItems, FetchAttr(attr, v, attr))
-	}
-	return MatchOutputBuilder{state: next}
+	return MatchOutputBuilder(b).Fetch(varName, attrNames...)
 }
 
 // Select adds a select clause with projected variables.
 func (b MatchBuilder) Select(vars ...string) MatchResultStage {
-	next := b.state.clone()
-	for _, v := range vars {
-		next.selectVars = append(next.selectVars, ensureVar(v))
-	}
-	return MatchOutputBuilder{state: next}
+	return MatchOutputBuilder(b).Select(vars...)
 }
 
 // Nodes returns the compiled AST node sequence before string compilation.
 func (b MatchBuilder) Nodes() []QueryNode {
-	return b.state.nodes()
+	return b.state.snapshot()
 }
 
 // BuildNodes returns the compiled AST node sequence before string compilation.
@@ -378,50 +430,42 @@ func (b MatchBuilder) Build() (string, error) {
 
 // Fetch adds fetch attributes in output stage.
 func (b MatchOutputBuilder) Fetch(varName string, attrNames ...string) MatchResultStage {
-	next := b.state.clone()
 	v := ensureVar(varName)
+	items := slices.Grow(slices.Clip(b.state.fetchItems), len(attrNames))
 	for _, attr := range attrNames {
-		next.fetchItems = append(next.fetchItems, FetchAttr(attr, v, attr))
+		items = append(items, FetchAttr(attr, v, attr))
 	}
-	return MatchOutputBuilder{state: next}
+	b.state.fetchItems = items
+	return b
 }
 
 // Select adds a select clause with projected variables in output stage.
 func (b MatchOutputBuilder) Select(vars ...string) MatchResultStage {
-	next := b.state.clone()
-	for _, v := range vars {
-		next.selectVars = append(next.selectVars, ensureVar(v))
-	}
-	return MatchOutputBuilder{state: next}
+	b.state.selectVariables(vars)
+	return b
 }
 
 // Sort configures a sort clause in output stage.
 func (b MatchOutputBuilder) Sort(variable, direction string) MatchResultStage {
-	next := b.state.clone()
-	s := Sort(ensureVar(variable), direction)
-	next.sortClause = &s
-	return MatchOutputBuilder{state: next}
+	b.state.sortClause = new(Sort(ensureVar(variable), direction))
+	return b
 }
 
 // Limit configures a limit clause in output stage.
 func (b MatchOutputBuilder) Limit(count int) MatchResultStage {
-	next := b.state.clone()
-	l := Limit(count)
-	next.limitClause = &l
-	return MatchOutputBuilder{state: next}
+	b.state.limitClause = new(Limit(count))
+	return b
 }
 
 // Offset configures an offset clause in output stage.
 func (b MatchOutputBuilder) Offset(count int) MatchResultStage {
-	next := b.state.clone()
-	o := Offset(count)
-	next.offsetClause = &o
-	return MatchOutputBuilder{state: next}
+	b.state.offsetClause = new(Offset(count))
+	return b
 }
 
 // Nodes returns the compiled AST node sequence before string compilation.
 func (b MatchOutputBuilder) Nodes() []QueryNode {
-	return b.state.nodes()
+	return b.state.snapshot()
 }
 
 // BuildNodes returns the compiled AST node sequence before string compilation.
@@ -437,49 +481,36 @@ func (b MatchOutputBuilder) Build() (string, error) {
 
 // Select transitions function query to output stage.
 func (b FunctionBuilder) Select(vars ...string) FunctionResultStage {
-	next := b.state.clone()
-	for _, v := range vars {
-		next.selectVars = append(next.selectVars, ensureVar(v))
-	}
-	return FunctionOutputBuilder{state: next}
+	return FunctionOutputBuilder(b).Select(vars...)
 }
 
 // Select adds additional selected variables in output stage.
 func (b FunctionOutputBuilder) Select(vars ...string) FunctionResultStage {
-	next := b.state.clone()
-	for _, v := range vars {
-		next.selectVars = append(next.selectVars, ensureVar(v))
-	}
-	return FunctionOutputBuilder{state: next}
+	b.state.selectVariables(vars)
+	return b
 }
 
 // Sort configures a sort clause.
 func (b FunctionOutputBuilder) Sort(variable, direction string) FunctionResultStage {
-	next := b.state.clone()
-	s := Sort(ensureVar(variable), direction)
-	next.sortClause = &s
-	return FunctionOutputBuilder{state: next}
+	b.state.sortClause = new(Sort(ensureVar(variable), direction))
+	return b
 }
 
 // Limit configures a limit clause.
 func (b FunctionOutputBuilder) Limit(count int) FunctionResultStage {
-	next := b.state.clone()
-	l := Limit(count)
-	next.limitClause = &l
-	return FunctionOutputBuilder{state: next}
+	b.state.limitClause = new(Limit(count))
+	return b
 }
 
 // Offset configures an offset clause.
 func (b FunctionOutputBuilder) Offset(count int) FunctionResultStage {
-	next := b.state.clone()
-	o := Offset(count)
-	next.offsetClause = &o
-	return FunctionOutputBuilder{state: next}
+	b.state.offsetClause = new(Offset(count))
+	return b
 }
 
 // Nodes returns the compiled AST node sequence before string compilation.
 func (b FunctionOutputBuilder) Nodes() []QueryNode {
-	return b.state.nodes()
+	return b.state.snapshot()
 }
 
 // BuildNodes returns the compiled AST node sequence before string compilation.
@@ -514,13 +545,8 @@ func DeleteArtifactWithOptions(identifier, typeName string, opts DeleteArtifactO
 	if idAttr == "" {
 		idAttr = "display_id"
 	}
-	matcher := opts.Matcher
-	if matcher == nil {
-		matcher = DefaultIdentifierMatcher
-	}
-
 	return FluentMatch(varName, typeName).
-		MatchByIdentifier(identifier, idAttr, matcher).
+		MatchByIdentifier(identifier, idAttr, opts.Matcher).
 		DeleteThing().
 		Build()
 }
@@ -557,16 +583,13 @@ func PaginatedSearch(types []string, opts PaginatedSearchOptions) (string, error
 		sortVar := "$sort_" + strings.ReplaceAll(sortAttr, "-", "_")
 		state.matchPatterns = append(state.matchPatterns,
 			HasPattern{ThingVar: v, AttrType: sortAttr, AttrVar: sortVar})
-		s := Sort(sortVar, direction)
-		state.sortClause = &s
+		state.sortClause = new(Sort(sortVar, direction))
 	}
 	if opts.Offset > 0 {
-		o := Offset(opts.Offset)
-		state.offsetClause = &o
+		state.offsetClause = new(Offset(opts.Offset))
 	}
 	if opts.Limit > 0 {
-		l := Limit(opts.Limit)
-		state.limitClause = &l
+		state.limitClause = new(Limit(opts.Limit))
 	}
 
 	iidKey := opts.FetchIIDKey
@@ -582,7 +605,7 @@ func PaginatedSearch(types []string, opts PaginatedSearchOptions) (string, error
 		FetchWildcard{Key: entityKey, Var: v},
 	}
 
-	return MatchBuilder{state: state}.Build()
+	return state.build()
 }
 
 // addPatternConstraint attaches a constraint to the first match pattern.
@@ -603,7 +626,8 @@ func (s *fluentState) addPatternConstraint(constraint Constraint) {
 		s.err = fmt.Errorf("fluent: cannot attach %T constraint: first match pattern is %T, not EntityPattern (Has/Iid/MatchByIdentifier require an entity-first builder; use Where for other patterns)", constraint, s.matchPatterns[0])
 		return
 	}
-	first.Constraints = append(append([]Constraint(nil), first.Constraints...), constraint)
+	first.Constraints = append(slices.Clip(first.Constraints), constraint)
+	s.matchPatterns = slices.Clone(s.matchPatterns)
 	s.matchPatterns[0] = first
 }
 

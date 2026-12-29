@@ -1,4 +1,3 @@
-// Package gotype defines various error types for ORM operations and schema management.
 package gotype
 
 import "fmt"
