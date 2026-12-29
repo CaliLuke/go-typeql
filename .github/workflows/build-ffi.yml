@@ -21,12 +21,17 @@ jobs:
             asset: libtypedb_go_ffi-linux-arm64.a
           - os: macos-15-intel
             target: x86_64-apple-darwin
+            arch: x86_64
             asset: libtypedb_go_ffi-darwin-amd64.a
-          - os: macos-latest
+          # Cross-compile so a shortage of hosted ARM runners cannot block releases.
+          - os: macos-15-intel
             target: aarch64-apple-darwin
+            arch: arm64
             asset: libtypedb_go_ffi-darwin-arm64.a
 
     runs-on: ${{ matrix.os }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
 
     steps:
       - uses: actions/checkout@v7
@@ -38,18 +43,32 @@ jobs:
 
       - name: Build static library
         working-directory: driver/rust
-        run: cargo build --release --target ${{ matrix.target }}
-        env:
-          MACOSX_DEPLOYMENT_TARGET: "13.0"
+        run: cargo build --locked --release --target ${{ matrix.target }}
 
       - name: Rename artifact
         run: cp driver/rust/target/${{ matrix.target }}/release/libtypedb_go_ffi.a ${{ matrix.asset }}
+
+      - name: Verify macOS architecture and link the driver
+        if: runner.os == 'macOS'
+        env:
+          ARCH: ${{ matrix.arch }}
+          ASSET: ${{ matrix.asset }}
+        run: |
+          actual=$(lipo -archs "$ASSET")
+          echo "Host $(uname -m), archive $actual"
+          test "$actual" = "$ARCH"
+          xcrun clang -arch "$ARCH" -Idriver -x c - -x none "$ASSET" \
+            -framework Security -framework CoreFoundation -o "$RUNNER_TEMP/ffi-check" <<'EOF'
+          #include "typedb_ffi.h"
+          int main(void) { typedb_init_logging(); return 0; }
+          EOF
 
       - name: Upload release asset
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" "${{ matrix.asset }}" --clobber
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" "${{ matrix.asset }}" --clobber
 
       - name: Upload build artifact
         if: github.event_name == 'workflow_dispatch'

@@ -74,6 +74,12 @@ make build-rust
 
 `go get` only downloads the source tree. It does not create the Rust archive inside the checked out module or module cache. If you want to compile or test packages that import `driver/`, you must run `make build-rust` in that module tree first, or use a prebuilt archive with the `typedb_prebuilt` build tag. Release archives are published for `linux-amd64`, `linux-arm64`, `darwin-amd64`, and `darwin-arm64`.
 
+The [release workflow](../.github/workflows/build-ffi.yml) builds both macOS archives on Intel Macs.
+It cross-compiles the Apple Silicon archive for `aarch64-apple-darwin`.
+Before upload, it verifies the architecture and links a C program against each macOS archive.
+To test all four builds without changing a release, run `gh workflow run build-ffi.yml --ref main`.
+Manual runs upload the archives as GitHub Actions artifacts.
+
 After building, you can compile Go code with driver support:
 
 ```bash
